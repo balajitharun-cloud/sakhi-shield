@@ -128,25 +128,60 @@ const llmConfigured = providerReady();
 const UNAVAILABLE =
   'The assistant could not reach its AI service just now. Please try again in a moment.';
 
+/* ---------- emergency triage ---------- */
+// A fast, local classifier that runs BEFORE (and independent of) the LLM, so a
+// scary situation gets one-tap actions even if the AI is slow or offline.
+const EMERGENCY_RE = new RegExp(
+  'being followed|following me|is behind|attacked|attacking|he hit|hitting me|' +
+  'grabbed|grabbing|touching me|touched me|dragging|dragged|choking|choke|' +
+  'knife|gun|weapon|rape|raping|molest|kidnap|abduct|broke into|breaking into|' +
+  'outside my (house|door|room)|in my (house|room)|help me( right)? now|please help|' +
+  'stalking me( now| right now)?|cornered|trapped|not letting me (go|leave)', 'i');
+const ELEVATED_RE = new RegExp(
+  'unsafe|scared|afraid|frightened|creepy|harass|harrass|stalker|stalking|' +
+  'threaten|threats|abuse|abusive|blackmail|leaked|sexted|indecent|obscene|' +
+  'uncomfortable|danger|followed', 'i');
+
+const ACTIONS = {
+  emergency: ['call112', 'sos', 'location', 'record', 'helplines'],
+  elevated:  ['call112', 'location', 'helplines'],
+  normal:    []
+};
+
+// Returns { urgency, actions } for a message. Pure and synchronous on purpose.
+function triage(message) {
+  const m = String(message || '');
+  const urgency = EMERGENCY_RE.test(m) ? 'emergency'
+    : ELEVATED_RE.test(m) ? 'elevated' : 'normal';
+  return { urgency, actions: ACTIONS[urgency] };
+}
+
 /* ---------- AI call ---------- */
-async function askAI(message, lang) {
+// Generic single-turn call used by the assistant and the other AI features.
+// Resolves with the reply text, or null when the provider is not configured,
+// unreachable, rate-limited or slow.
+async function ask(system, user, lang, opts) {
+  const o = opts || {};
   if (!providerReady()) return null;
   const p = PROVIDERS[PROVIDER];
   const langName = { en: 'English', hi: 'Hindi', kn: 'Kannada' }[lang] || 'English';
-  const system = SYSTEM_PROMPT + ' Reply in ' + langName + '.';
+  const sys = system + ' Reply in ' + langName + '.';
+  const maxTokens = o.maxTokens || 400;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), o.timeout || TIMEOUT_MS);
   try {
     // A provider may implement its own call(); otherwise use request + parse.
     if (typeof p.call === 'function') {
-      return await p.call(system, message, controller.signal);
+      return await p.call(sys, user, controller.signal);
     }
     // Providers retire model ids on a schedule, so try each in turn and only
     // give up when they all fail.
     let lastStatus = null;
     for (const model of p.models()) {
-      const req = p.request(model, system, message);
+      const req = p.request(model, sys, user);
+      if (req.body && req.body.max_tokens) req.body.max_tokens = maxTokens;
+      if (req.body && req.body.maxOutputTokens) req.body.maxOutputTokens = maxTokens;
       const res = await fetch(req.url, {
         method: 'POST',
         headers: req.headers,
@@ -174,9 +209,9 @@ async function askAI(message, lang) {
 }
 
 async function answer(message, lang) {
-  const ai = await askAI(message, lang);
+  const ai = await ask(SYSTEM_PROMPT, message, lang);
   if (ai) return { reply: ai, source: 'ai', provider: PROVIDER };
   return { reply: UNAVAILABLE, source: 'unavailable', provider: PROVIDER };
 }
 
-module.exports = { answer, llmConfigured, provider: PROVIDER, PROVIDERS };
+module.exports = { answer, ask, triage, llmConfigured, provider: PROVIDER, PROVIDERS };

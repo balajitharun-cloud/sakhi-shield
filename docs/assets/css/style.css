@@ -627,3 +627,13 @@ html { scroll-padding-top: 84px; }
 }
 .nearby-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .nearby-actions .btn { min-height: 34px; padding: 6px 12px; font-size: .8rem; }
+
+/* AI features: chat quick actions, urgent messages, F.I.R. drafter, coach */
+.msg--urgent { border-color: var(--sos); box-shadow: 0 0 0 1px var(--sos); font-weight: 600; }
+.msg-actions { display: flex; flex-wrap: wrap; gap: 7px; max-width: 86%; align-self: flex-start; }
+.chip--action { border-color: var(--sos); color: var(--sos); font-weight: 600; }
+.ai-panel {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 14px 16px; margin: 0 0 18px;
+}
+.ai-missing { margin: 0; padding-left: 20px; font-size: .84rem; line-height: 1.7; color: var(--text); }

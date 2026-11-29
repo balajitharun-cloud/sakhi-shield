@@ -282,16 +282,21 @@
   // backed by a live AI provider. There is no local canned-answer fallback.
   // The assistant runs entirely on the server, which is where the AI key lives.
   // Nothing secret is ever stored in the browser.
+  // The server's local triage decides urgency, so one-tap emergency actions
+  // arrive even when the AI itself is off; that result is stashed separately.
+  let lastTriage = null;
   async function askServer(msg) {
+    lastTriage = null;
     const r = await SS.api('/api/chat', {
       method: 'POST',
       body: { message: msg, lang: LANG },
       timeout: 25000
     });
+    if (r && (r.urgency || r.actions)) lastTriage = { urgency: r.urgency || 'normal', actions: r.actions || [] };
     // 'unavailable' means the server itself has no working AI right now, so it is
     // worth trying a key saved on this device before giving up.
-    if (r && r.reply && r.source !== 'unavailable') return String(r.reply).trim();
-    return null;
+    if (!r || !r.reply || r.source === 'unavailable') return null;
+    return String(r.reply).trim();
   }
 
   const AI_SYSTEM =
@@ -511,6 +516,36 @@
     if (panel) panel.classList.remove('is-open');
   };
 
+  /* ---------- one-tap emergency actions (from the server triage) ---------- */
+  const CHAT_ACTIONS = {
+    call112: {
+      label: '\ud83d\udcde Call 112',
+      run() {
+        const isPhone = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+        if (isPhone) location.href = 'tel:112';
+        else SS.copyText('112', 'Emergency number copied: 112');
+      }
+    },
+    sos: { label: '\ud83d\udea8 Arm SOS', href: 'sos.html?arm=1' },
+    location: { label: '\ud83d\udccd Share my location', href: 'location.html' },
+    record: { label: '\ud83c\udfa5 Record evidence', href: 'evidence.html' },
+    helplines: { label: '\u260e\ufe0f Helplines', href: 'helplines.html' }
+  };
+
+  function addActions(row, actions) {
+    if (!row) return;
+    (actions || []).forEach((id) => {
+      const a = CHAT_ACTIONS[id];
+      if (!a) return;
+      const b = SS.el('button', { class: 'chip chip--action', type: 'button', text: a.label });
+      b.addEventListener('click', () => {
+        if (a.href) location.href = a.href;
+        else if (a.run) a.run();
+      });
+      row.appendChild(b);
+    });
+  }
+
   SS.chatSend = async function (text) {
     const input = $('#chatText');
     const msg = String(text != null ? text : (input ? input.value : '')).trim();
@@ -542,7 +577,18 @@
         ' Tap the gear icon above to add a free AI key.', 'bot');
       return;
     }
-    addMsg(answer, 'bot');
+    const urgency = (lastTriage && lastTriage.urgency) || 'normal';
+    const bubble = addMsg(answer, 'bot' + (urgency === 'emergency' ? ' msg--urgent' : ''));
+    const actions = (lastTriage && lastTriage.actions) || [];
+    lastTriage = null;
+    if (actions.length) {
+      const row = SS.el('div', { class: 'msg-actions' });
+      if (bubble && bubble.parentNode) bubble.parentNode.insertBefore(row, bubble.nextSibling);
+      else { const log = $('#chatLog'); if (log) log.appendChild(row); }
+      addActions(row, actions);
+      const log = $('#chatLog');
+      if (log) log.scrollTop = log.scrollHeight;
+    }
   };
 
   /* ---------- nav ---------- */

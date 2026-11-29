@@ -218,4 +218,102 @@
   });
 
   sync();
+
+  /* ============================================================
+     AI helpers - F.I.R. drafter and case summary (server AI)
+     ============================================================ */
+  function setSelect(sel, value) {
+    const n = $(sel);
+    if (!n || !value) return false;
+    const want = value.toLowerCase().trim();
+    for (const o of n.options) {
+      const have = o.text.toLowerCase().trim();
+      if (have === want) { n.value = o.value || o.text; return true; }
+      if (o.text !== 'Other' && (have.indexOf(want) >= 0 || want.indexOf(have) >= 0)) {
+        n.value = o.value || o.text; return true;
+      }
+    }
+    const other = Array.from(n.options).find((o) => o.text === 'Other');
+    if (other) { n.value = other.value || other.text; return true; }
+    return false;
+  }
+
+  function fillWhen(raw) {
+    if (!raw) return;
+    const d = new Date(raw);
+    if (isNaN(d.getTime())) return; // never invent a date - leave the field alone
+    const pad = (x) => String(x).padStart(2, '0');
+    $('#cWhen').value = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
+      'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+
+  const draftBtn = $('#aiDraftBtn'), draftText = $('#aiDraftText'), draftStatus = $('#aiDraftStatus');
+  if (draftBtn) draftBtn.addEventListener('click', async () => {
+    const text = (draftText ? draftText.value : '').trim();
+    if (!text) { SS.toast('Write what happened first', 'err'); return; }
+    draftBtn.disabled = true;
+    if (draftStatus) draftStatus.textContent = 'Drafting\u2026';
+    try {
+      const r = await SS.api('/api/ai/draft', { method: 'POST', body: { text, lang: SS.getLang() }, timeout: 30000 });
+      if (r.source === 'invalid') { SS.toast(r.error || 'Write what happened first', 'err'); return; }
+      if (r.source !== 'ai' || !r.draft) {
+        if (draftStatus) draftStatus.textContent = r.error || 'The AI service is not available right now.';
+        return;
+      }
+      const d = r.draft;
+      const sets = [
+        ['#cPlace', d.place], ['#cPeople', d.people], ['#cAccusedAddr', d.accusedAddress],
+        ['#cWitness', d.witnesses], ['#cProperty', d.property], ['#cInjury', d.injury],
+        ['#cAct', d.act], ['#cDelay', d.delay], ['#cDesc', d.description]
+      ];
+      sets.forEach(([sel, val]) => { const n = $(sel); if (n && val) n.value = val; });
+      fillWhen(d.when);
+      setSelect('#cOffence', d.offence);
+      setSelect('#cAction', d.action);
+      if (d.earlier) setSelect('#cPrev', d.earlier);
+      sync();
+      const miss = r.missing || [];
+      const wrap = $('#aiMissingWrap'), list = $('#aiMissing');
+      if (wrap && list) {
+        list.innerHTML = '';
+        miss.forEach((q) => list.appendChild(el('li', { text: q })));
+        wrap.hidden = !miss.length;
+      }
+      if (draftStatus) draftStatus.textContent = 'Form drafted. Read every field before you use it.';
+      SS.toast('Form drafted - check every field', 'ok');
+      const form = document.querySelector('.grid.grid--2.no-print');
+      if (form) form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (e) {
+      if (draftStatus) draftStatus.textContent = e && e.message ? e.message : 'Could not reach the AI service.';
+    } finally {
+      draftBtn.disabled = false;
+    }
+  });
+
+  let lastSummary = '';
+  const sumBtn = $('#caseSummaryBtn'), sumText = $('#caseEntries'),
+        sumStatus = $('#caseStatus'), sumOut = $('#caseOut'), sumCopy = $('#caseCopyBtn');
+  if (sumBtn) sumBtn.addEventListener('click', async () => {
+    const entries = (sumText ? sumText.value : '').split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean);
+    if (!entries.length) { SS.toast('Paste at least one incident note', 'err'); return; }
+    sumBtn.disabled = true;
+    if (sumStatus) sumStatus.textContent = 'Building\u2026';
+    try {
+      const r = await SS.api('/api/ai/case-summary', { method: 'POST', body: { entries, lang: SS.getLang() }, timeout: 30000 });
+      if (r.source === 'invalid') { SS.toast(r.error || 'Paste at least one incident note', 'err'); return; }
+      if (r.source !== 'ai' || !r.summary) {
+        if (sumStatus) sumStatus.textContent = r.error || 'The AI service is not available right now.';
+        return;
+      }
+      lastSummary = r.summary;
+      if (sumOut) { sumOut.textContent = r.summary; sumOut.hidden = false; }
+      if (sumCopy) sumCopy.hidden = false;
+      if (sumStatus) sumStatus.textContent = 'Check every line before you hand this in.';
+    } catch (e) {
+      if (sumStatus) sumStatus.textContent = e && e.message ? e.message : 'Could not reach the AI service.';
+    } finally {
+      sumBtn.disabled = false;
+    }
+  });
+  if (sumCopy) sumCopy.addEventListener('click', () => SS.copyText(lastSummary, 'Summary copied'));
 })();
