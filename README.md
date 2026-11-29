@@ -54,7 +54,7 @@ sakhi-shield/
 - **One page per feature** - home, SOS, helplines, location, contacts, tools, evidence, safety, rights and complaint
 - Mobile-first: 44px touch targets, 16px inputs (no iOS zoom), safe-area insets, responsive complaint sheet
 - Three languages - English, हिंदी and ಕನ್ನಡ - with a switcher in the header; the whole UI, the tips, the rights and the chatbot are translated
-- **Sakhi Assistant** - AI only. It tries the server first (`POST /api/chat`, where the key can live in environment variables so it works for everyone); if the server is not there or has no key, it falls back to a free key the user pastes into the chat's gear menu, which is stored only on their device. Keys are auto-detected from their shape (Groq `gsk_`, Google `AIza`). There is no canned keyword-answer fallback, and a question can never be left hanging on "Thinking...".
+- **Sakhi Assistant** - AI only. It tries the server first (`POST /api/chat`), which by default answers on the free shared Pollinations AI - no key needed by anyone. If the server is not there (static hosting), the browser calls the same free AI directly; a key pasted into the chat's gear menu (Groq `gsk_`, Google `AIza`, stored only on the device) gives higher limits. There is no canned keyword-answer fallback, and a question can never be left hanging on "Thinking...".
 - **Emergency triage in the chat** - the server classifies every message (locally, before and independent of the AI) and, when you describe something dangerous, marks the answer and shows one-tap actions: call 112, arm the SOS, share your location, record evidence, open the helplines. The SOS deep link (`sos.html?arm=1`) arms the SOS automatically.
 - **AI F.I.R. drafter** - on the complaint page, describe what happened in your own words (any language); the AI fills the form fields, writes the first-person narrative, and lists what information is still missing. You review and edit everything.
 - **AI case summary** - paste each incident as its own paragraph and the AI builds a chronological timeline with points for the police, ready to hand to a station, a lawyer or a helpline counsellor.
@@ -72,9 +72,9 @@ sakhi-shield/
 - **A4 F.I.R. builder** - a detailed F.I.R.-format sheet (Sections A-F: occurrence, complainant, accused, witnesses/property, facts, action, plus an office-use block). It fills in live as you type, prints or saves as an A4 PDF, and exports as a standalone A4 `.html` file.
 
 **Backend (what the server adds)**
-- The AI assistant, so the key stays on the server and not in the browser
+- The AI assistant, so the key (if you even use one) stays on the server and not in the browser. Default provider is the keyless free Pollinations AI; any configured keyed provider that fails gets one free retry on it, and `LLM_PROVIDER=off` disables AI entirely
 - Local emergency triage on every chat message - urgency and one-tap actions even when the AI provider is off
-- `POST /api/ai/draft`, `POST /api/ai/coach` and `POST /api/ai/case-summary` - the same LLM key powers the F.I.R. drafter, the safety coach and the case-summary builder (they answer `{ source: 'unavailable' }` plainly when no key is set)
+- `POST /api/ai/draft`, `POST /api/ai/coach` and `POST /api/ai/case-summary` - the same AI plumbing powers the F.I.R. drafter, the safety coach and the case-summary builder (they answer `{ source: 'unavailable' }` plainly when the AI cannot be reached)
 - `POST /api/sos` creates an alert, **emails/SMSes your contacts**, and returns a
   public live-location link
 - A public viewer at `/s/<token>` that a contact opens in any browser — no app needed

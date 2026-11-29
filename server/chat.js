@@ -4,9 +4,9 @@
  * Chat backend for the Sakhi Assistant.
  *
  * The assistant is AI-only - there is no local keyword knowledge base. Pick a
- * provider with LLM_PROVIDER (default 'off', which reports the assistant as
- * unavailable rather than pretending to answer):
+ * provider with LLM_PROVIDER (default 'pollinations', which needs no key):
  *
+ *   pollinations  free shared AI, no key needed (rate-limited per IP)
  *   openai        needs LLM_API_KEY
  *   groq          needs LLM_API_KEY
  *   openrouter    needs LLM_API_KEY
@@ -14,14 +14,16 @@
  *   gemini        needs LLM_API_KEY
  *   off           no AI call at all (the assistant will report it is unavailable)
  *
- * If the provider is unreachable, rate-limited or slow, the endpoint says so
- * plainly rather than inventing an answer.
+ * If the configured provider is unreachable, rate-limited or slow, and it is
+ * not 'off', the server retries once on Pollinations before admitting defeat.
+ * The endpoint says so plainly rather than inventing an answer.
  *
  * PRIVACY: with any external provider the user's question leaves this server and
  * goes to that provider. Set LLM_PROVIDER=off to disable the assistant entirely.
  */
 
-const PROVIDER = String(process.env.LLM_PROVIDER || 'off').toLowerCase();
+const PROVIDER = String(process.env.LLM_PROVIDER || 'pollinations').toLowerCase();
+const FALLBACK_PROVIDER = 'pollinations';
 const KEY = process.env.LLM_API_KEY || '';
 const MODEL = process.env.LLM_MODEL || '';
 const TIMEOUT_MS = Number(process.env.LLM_TIMEOUT_MS || 12000);
@@ -113,12 +115,32 @@ const PROVIDERS = {
     }),
     parse: (d) => d && d.candidates && d.candidates[0] && d.candidates[0].content &&
                    d.candidates[0].content.parts && d.candidates[0].content.parts[0].text
+  },
+
+  // The free, keyless Classic API (text.pollinations.ai). The anonymous tier
+  // serves one model per IP at a low per-minute rate, so models are tried in
+  // turn and a 402/429 just moves on to the next one.
+  pollinations: {
+    keyless: true,
+    models: () => (MODEL ? [MODEL] : ['openai-fast', 'gpt-oss-20b']),
+    request: (model, system, user) => ({
+      url: 'https://text.pollinations.ai/openai',
+      headers: { 'Content-Type': 'application/json' },
+      body: {
+        model,
+        messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+        temperature: 0.3,
+        max_tokens: 400
+      }
+    }),
+    parse: (d) => d && d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content
   }
 };
 
-function providerReady() {
-  if (PROVIDER === 'off') return false;
-  const p = PROVIDERS[PROVIDER];
+function providerReady(name) {
+  const prov = String(name || PROVIDER);
+  if (prov === 'off') return false;
+  const p = PROVIDERS[prov];
   if (!p) return false;
   return p.keyless ? true : Boolean(KEY);
 }
@@ -126,7 +148,8 @@ function providerReady() {
 const llmConfigured = providerReady();
 
 const UNAVAILABLE =
-  'The assistant could not reach its AI service just now. Please try again in a moment.';
+  'The assistant could not reach its AI service just now - the free shared service may be busy. ' +
+  'Please try again in a moment.';
 
 /* ---------- emergency triage ---------- */
 // A fast, local classifier that runs BEFORE (and independent of) the LLM, so a
@@ -157,13 +180,12 @@ function triage(message) {
 }
 
 /* ---------- AI call ---------- */
-// Generic single-turn call used by the assistant and the other AI features.
-// Resolves with the reply text, or null when the provider is not configured,
-// unreachable, rate-limited or slow.
-async function ask(system, user, lang, opts) {
+// One attempt with a single provider. Resolves with the reply text, or null
+// when the provider is not configured, unreachable, rate-limited or slow.
+async function askProvider(name, system, user, lang, opts) {
   const o = opts || {};
-  if (!providerReady()) return null;
-  const p = PROVIDERS[PROVIDER];
+  if (!providerReady(name)) return null;
+  const p = PROVIDERS[name];
   const langName = { en: 'English', hi: 'Hindi', kn: 'Kannada' }[lang] || 'English';
   const sys = system + ' Reply in ' + langName + '.';
   const maxTokens = o.maxTokens || 400;
@@ -190,22 +212,34 @@ async function ask(system, user, lang, opts) {
       });
       if (!res.ok) {
         lastStatus = res.status;
-        console.error('[chat] ' + PROVIDER + ' ' + model + ' HTTP ' + res.status);
-        if (res.status === 404) continue;   // model retired - try the next one
+        console.error('[chat] ' + name + ' ' + model + ' HTTP ' + res.status);
+        if (res.status === 404 || res.status === 402 || res.status === 429) continue; // try the next model
         return null;
       }
       const data = await res.json();
       const text = p.parse(data);
       if (text) return String(text).trim();
     }
-    if (lastStatus) console.error('[chat] ' + PROVIDER + ' exhausted its model list');
+    if (lastStatus) console.error('[chat] ' + name + ' exhausted its model list');
     return null;
   } catch (e) {
-    console.error('[chat] ' + PROVIDER + ' failed: ' + e.message);
+    console.error('[chat] ' + name + ' failed: ' + e.message);
     return null;
   } finally {
     clearTimeout(timer);
   }
+}
+
+// Generic single-turn call used by the assistant and the other AI features.
+// A keyed provider that is missing, unreachable or rate-limited gets one free
+// retry on Pollinations, so the features keep working without any key at all.
+async function ask(system, user, lang, opts) {
+  const primary = await askProvider(PROVIDER, system, user, lang, opts);
+  if (primary) return primary;
+  if (PROVIDER !== FALLBACK_PROVIDER && PROVIDER !== 'off') {
+    return askProvider(FALLBACK_PROVIDER, system, user, lang, opts);
+  }
+  return null;
 }
 
 async function answer(message, lang) {

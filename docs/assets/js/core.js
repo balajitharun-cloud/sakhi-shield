@@ -370,20 +370,17 @@
 
   async function directCall(msg) {
     const cfg = SS.getAI();
-    const provider = cfg.provider || '';
-    const key = String(cfg.key || '').trim();
+    let provider = cfg.provider || '';
+    let key = String(cfg.key || '').trim();
     const configured = String(cfg.model || '').trim();
     const langName = { en: 'English', hi: 'Hindi', kn: 'Kannada' }[LANG] || 'English';
     const system = AI_SYSTEM + ' Reply in ' + langName + '.';
 
-    if (!provider) {
-      return { error: 'No AI key saved yet. Tap the gear icon in this chat and paste a free key.' };
-    }
-    if (!provider) {
-      return { error: 'No AI key saved yet.' };
-    }
-    if (!key) {
-      return { error: 'No API key saved for ' + provider + '. Paste the key and press Save.' };
+    // No key on this device is fine: the free shared Pollinations AI needs none.
+    // A saved key just gets higher limits.
+    if (!provider || (!key && provider !== 'pollinations')) {
+      provider = 'pollinations';
+      key = '';
     }
 
     const ctrl = new AbortController();
@@ -400,10 +397,11 @@
         gemini: ['gemini-flash-latest', 'gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-1.5-flash'],
         groq: ['openai/gpt-oss-20b', 'openai/gpt-oss-120b'],
         openai: ['gpt-4o-mini', 'gpt-4o'],
-        openrouter: ['meta-llama/llama-3.1-8b-instruct:free']
+        openrouter: ['meta-llama/llama-3.1-8b-instruct:free'],
+        pollinations: ['openai-fast', 'gpt-oss-20b']
       };
       const diag = {};
-      const discovered = await discoverModels(provider, key, ctrl.signal, diag);
+      const discovered = provider === 'pollinations' ? [] : await discoverModels(provider, key, ctrl.signal, diag);
       let models = (configured ? [configured] : []).concat(discovered, SAFETY[provider] || []);
       models = models.filter((m, i) => m && models.indexOf(m) === i);
 
@@ -437,13 +435,16 @@
         const bases = {
           groq: 'https://api.groq.com/openai/v1',
           openai: 'https://api.openai.com/v1',
-          openrouter: 'https://openrouter.ai/api/v1'
+          openrouter: 'https://openrouter.ai/api/v1',
+          pollinations: 'https://text.pollinations.ai/openai'
         };
         const base = bases[provider];
         if (!base) return { error: 'Unknown provider: ' + provider };
+        const headers = { 'Content-Type': 'application/json' };
+        if (key) headers.Authorization = 'Bearer ' + key;
         const r = await fetch(base + '/chat/completions', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+          headers,
           body: JSON.stringify({
             model: m,
             messages: [{ role: 'system', content: system }, { role: 'user', content: msg }],
@@ -574,7 +575,7 @@
 
     if (!answer) {
       addMsg((why || 'The assistant could not answer just now.') +
-        ' Tap the gear icon above to add a free AI key.', 'bot');
+        ' Tap the gear icon above to add your own free AI key for higher limits.', 'bot');
       return;
     }
     const urgency = (lastTriage && lastTriage.urgency) || 'normal';
@@ -613,7 +614,7 @@
       if (cfg.key) {
         say('A key is saved (' + (cfg.provider || 'unknown') + '). The assistant can answer from this device.');
       } else {
-        say('No key saved. The assistant can only answer once a key is added or the server has one.');
+        say('No key saved. The assistant uses the free shared AI (no key needed); paste one here only if you hit rate limits.');
       }
     };
     btn.addEventListener('click', () => { box.hidden = !box.hidden; if (!box.hidden) refresh(); });

@@ -240,8 +240,8 @@ async function main() {
     const core = fs.readFileSync(path.join(DIR, 'assets/js/core.js'), 'utf8');
     check(core.includes('/api/chat'), 'the assistant calls the server endpoint');
     check(core.includes('detectProvider'), 'a pasted key is matched to a provider');
-    check(!core.includes('text.pollinations.ai'),
-      'the dead pollinations service is gone from the browser');
+    check(core.includes('text.pollinations.ai'),
+      'the browser falls back to the free keyless Pollinations AI');
     check(!/localAnswer|CHAT_INTENTS/.test(core), 'there is still no canned-answer fallback');
 
     const { win, doc } = await load('index.html');
