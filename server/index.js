@@ -14,6 +14,7 @@ const auth = require('./auth');
 const { notifyContacts, emailConfigured, smsConfigured } = require('./notify');
 const { sharePage } = require('./sharePage');
 const chat = require('./chat');
+const ai = require('./ai');
 const store = require('./files');
 const { buildFirPdf, hasNonLatin } = require('./firPdf');
 
@@ -182,8 +183,45 @@ app.post('/api/chat', chatLimiter, async (req, res, next) => {
     const message = clean(req.body.message, 800);
     const lang = ['en', 'hi', 'kn'].indexOf(req.body.lang) >= 0 ? req.body.lang : 'en';
     if (!message) return res.status(400).json({ error: 'message is required.' });
+    // Triage runs locally (no AI call), so one-tap emergency actions reach the
+    // browser even when the provider is off, slow or unreachable.
+    const { urgency, actions } = chat.triage(message);
     const { reply, source } = await chat.answer(message, lang);
-    res.json({ reply, source, llm: chat.llmConfigured, lang });
+    res.json({ reply, source, urgency, actions, llm: chat.llmConfigured, lang });
+  } catch (e) { next(e); }
+});
+
+/* ================= AI FEATURES ================= */
+// These ride on the same LLM provider as the chat (see chat.js); with no key
+// configured they answer 200 { source: 'unavailable' } rather than failing.
+
+// Plain-words incident description -> F.I.R. form fields + what is missing.
+app.post('/api/ai/draft', chatLimiter, async (req, res, next) => {
+  try {
+    const lang = ['en', 'hi', 'kn'].indexOf(req.body.lang) >= 0 ? req.body.lang : 'en';
+    const r = await ai.draftComplaint(req.body.text, lang);
+    const status = r.source === 'invalid' ? 400 : 200;
+    res.status(status).json(r);
+  } catch (e) { next(e); }
+});
+
+// Personalised safety advice for a situation (travel, cab ride, late night...).
+app.post('/api/ai/coach', chatLimiter, async (req, res, next) => {
+  try {
+    const lang = ['en', 'hi', 'kn'].indexOf(req.body.lang) >= 0 ? req.body.lang : 'en';
+    const r = await ai.coach(req.body.situation, req.body.note, lang);
+    const status = r.source === 'invalid' ? 400 : 200;
+    res.status(status).json(r);
+  } catch (e) { next(e); }
+});
+
+// Merge several incident notes into a timeline / case summary for the police.
+app.post('/api/ai/case-summary', chatLimiter, async (req, res, next) => {
+  try {
+    const lang = ['en', 'hi', 'kn'].indexOf(req.body.lang) >= 0 ? req.body.lang : 'en';
+    const r = await ai.caseSummary(req.body.entries, lang);
+    const status = r.source === 'invalid' ? 400 : 200;
+    res.status(status).json(r);
   } catch (e) { next(e); }
 });
 

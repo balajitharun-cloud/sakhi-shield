@@ -439,4 +439,9 @@
   syncSirenBtn(false);
   restoreMotion();
   loadAlerts();
+
+  // Deep link from the assistant's "Arm SOS" quick action.
+  try {
+    if (new URLSearchParams(location.search).get('arm') === '1') setTimeout(armSos, 250);
+  } catch (e) { /* no URLSearchParams */ }
 })();

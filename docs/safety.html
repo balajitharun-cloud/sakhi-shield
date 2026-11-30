@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/style.css?v=13">
+<link rel="stylesheet" href="assets/css/style.css?v=15">
 </head>
 <body>
 
@@ -53,6 +53,37 @@
     </div>
     <div class="grid grid--3" id="tipsGrid"></div>
   </section>
+
+  <section id="coach" style="margin-top:28px">
+    <div class="section-head">
+      <span class="eyebrow">AI safety coach</span>
+      <h3>Advice for your situation</h3>
+      <p class="dim">Pick where you are or where you are going, and get a short, practical plan - including which Sakhi Shield tool to keep ready.</p>
+    </div>
+    <div class="grid grid--2">
+      <div class="field">
+        <label for="coachSituation">Where are you / what are you doing?</label>
+        <select id="coachSituation">
+          <option>Walking alone</option>
+          <option>Cab or auto ride</option>
+          <option>Bus or train</option>
+          <option>Late night out</option>
+          <option>Travelling to a new city</option>
+          <option>At home</option>
+          <option>Someone is troubling me</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="coachNote">Anything specific? (optional)</label>
+        <input id="coachNote" maxlength="300" placeholder="Example: last bus at 10 pm, two km to walk home">
+      </div>
+    </div>
+    <div class="row" style="align-items:center">
+      <button class="btn btn--solid" id="coachBtn" type="button">Get my safety plan</button>
+      <span class="dim" id="coachStatus" style="font-size:.78rem"></span>
+    </div>
+    <div class="card" id="coachOut" hidden style="margin-top:12px;white-space:pre-wrap;line-height:1.6"></div>
+  </section>
 </main>
 
 <footer class="footer">
@@ -73,7 +104,7 @@
     <button class="x" id="chatClose" aria-label="Close chat">&#10005;</button>
   </div>
   <div class="chat-setup" id="chatSetup" hidden>
-    <p class="dim" style="font-size:.78rem;margin:0 0 10px">The assistant needs a free AI key, kept only on this device. Get one at console.groq.com (keys start with gsk_) or aistudio.google.com (keys start with AIza).</p>
+    <p class="dim" style="font-size:.78rem;margin:0 0 10px">Works out of the box on a free shared AI (rate-limited, no key needed). For more speed and higher limits you can paste your own free key - Groq (gsk_) or Google (AIza); it is kept only on this device.</p>
     <div class="field">
       <label for="chatKey">AI key</label>
       <input id="chatKey" type="password" placeholder="Paste your key here" autocomplete="off">
@@ -94,9 +125,10 @@
 
 <div class="toast-host" id="toastHost" aria-live="polite" aria-atomic="false"></div>
 
-<script src="assets/js/i18n.js?v=13"></script>
-<script src="assets/js/data.js?v=13"></script>
-<script src="assets/js/core.js?v=13"></script>
-<script src="assets/js/content.js?v=13"></script>
+<script src="assets/js/i18n.js?v=15"></script>
+<script src="assets/js/data.js?v=15"></script>
+<script src="assets/js/core.js?v=15"></script>
+<script src="assets/js/content.js?v=15"></script>
+<script src="assets/js/coach.js?v=15"></script>
 </body>
 </html>

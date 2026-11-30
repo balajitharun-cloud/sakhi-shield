@@ -189,7 +189,8 @@ async function main() {
     check(Object.keys(chatMod.PROVIDERS).length >= 5, 'chat supports multiple AI providers');
     check('groq' in chatMod.PROVIDERS && 'openai' in chatMod.PROVIDERS && 'gemini' in chatMod.PROVIDERS,
       'includes the keyed providers (Groq, OpenAI, Gemini)');
-    check(!('pollinations' in chatMod.PROVIDERS), 'the dead keyless provider has been removed');
+    check('pollinations' in chatMod.PROVIDERS && chatMod.PROVIDERS.pollinations.keyless === true,
+      'the free keyless Pollinations provider is back');
     check(!('KB' in chatMod), 'the old keyword knowledge base has been removed');
 
     r = await call('POST', '/api/chat', { message: 'How do I file an FIR?', lang: 'en' });
@@ -206,6 +207,43 @@ async function main() {
 
     r = await call('POST', '/api/chat', { message: 'emergency numbers' });
     check(r.status === 200 && r.data.lang === 'en', 'chat defaults to English without a lang field');
+
+    console.log('\nemergency triage');
+    r = await call('POST', '/api/chat', { message: 'A man is following me right now, help', lang: 'en' });
+    check(r.data.urgency === 'emergency', 'detects an emergency from the message');
+    check(Array.isArray(r.data.actions) && r.data.actions.includes('call112') && r.data.actions.includes('sos'),
+      'an emergency carries one-tap actions (call 112, arm SOS)');
+
+    r = await call('POST', '/api/chat', { message: 'Someone keeps harassing me online', lang: 'en' });
+    check(r.data.urgency === 'elevated', 'detects an elevated-risk message');
+
+    r = await call('POST', '/api/chat', { message: 'How do I file an FIR?', lang: 'en' });
+    check(r.data.urgency === 'normal' && r.data.actions.length === 0, 'a normal question gets no urgency and no actions');
+
+    const tMod = require('../server/chat.js').triage;
+    check(tMod('he has a knife').urgency === 'emergency', 'triage works on the module too');
+
+    console.log('\nAI features (draft / coach / case summary)');
+    r = await call('POST', '/api/ai/draft', { text: 'A man followed me near MG Road bus stop yesterday evening.', lang: 'en' });
+    check(r.status === 200 && r.data.source === 'unavailable', 'FIR drafter degrades plainly when the AI is off');
+
+    r = await call('POST', '/api/ai/draft', { text: '', lang: 'en' });
+    check(r.status === 400, 'FIR drafter rejects an empty description (400)');
+
+    r = await call('POST', '/api/ai/coach', { situation: 'Cab or auto ride', note: 'late night', lang: 'en' });
+    check(r.status === 200 && r.data.source === 'unavailable', 'safety coach degrades plainly when the AI is off');
+
+    r = await call('POST', '/api/ai/coach', { situation: '', lang: 'en' });
+    check(r.status === 400, 'safety coach rejects an empty situation (400)');
+
+    r = await call('POST', '/api/ai/case-summary', { entries: ['On 3 March a man followed me near the bus stop.'], lang: 'en' });
+    check(r.status === 200 && r.data.source === 'unavailable', 'case summary degrades plainly when the AI is off');
+
+    r = await call('POST', '/api/ai/case-summary', { entries: [], lang: 'en' });
+    check(r.status === 400, 'case summary rejects an empty entry list (400)');
+
+    r = await call('POST', '/api/ai/case-summary', { entries: ['a'], lang: 'en' });
+    check(r.status === 200, 'case summary works without auth, like the chat');
 
     console.log('\ncomplaint sheets');
     r = await call('POST', '/api/complaints', {

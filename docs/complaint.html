@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/style.css?v=13">
+<link rel="stylesheet" href="assets/css/style.css?v=15">
 </head>
 <body>
 
@@ -49,6 +49,26 @@
     <span class="eyebrow">First Information Report</span>
     <h2>Fill in the F.I.R.</h2>
     <p class="dim">Complete the form on this page - the A4 sheet below fills in as you type. Print it or save it as a PDF and carry it to the police station.</p>
+  </div>
+
+  <div class="ai-panel no-print">
+    <div class="section-head" style="margin-bottom:8px">
+      <span class="eyebrow">AI drafting help</span>
+      <h3 style="margin:0">Tell it in your own words - the AI fills the form</h3>
+      <p class="dim">Write what happened in any language, the way you would tell a friend. The AI sorts it into the form fields and lists what is still missing. You stay in charge: check and edit everything.</p>
+    </div>
+    <div class="field">
+      <label for="aiDraftText">What happened?</label>
+      <textarea id="aiDraftText" rows="4" maxlength="2000" placeholder="Example: for the last two weeks a man waits near my college gate at 6 pm and follows me till the market. Yesterday he came very close and said something I did not like."></textarea>
+    </div>
+    <div class="row" style="align-items:center">
+      <button class="btn btn--sm btn--solid" id="aiDraftBtn" type="button">&#10024; Draft the form with AI</button>
+      <span class="dim" id="aiDraftStatus" style="font-size:.78rem"></span>
+    </div>
+    <div id="aiMissingWrap" hidden>
+      <p class="dim" style="font-size:.8rem;margin:10px 0 4px"><b>Still missing</b> - answer these if you can, they make the complaint stronger:</p>
+      <ul class="ai-missing" id="aiMissing"></ul>
+    </div>
   </div>
 
   <div class="grid grid--2 no-print">
@@ -216,6 +236,24 @@
       <p class="dim" style="font-size:.76rem;margin:10px 0 0">Useful for pasting into an email or a police portal.</p>
     </div>
   </details>
+
+  <section id="casePack" class="no-print" style="margin-top:28px">
+    <div class="section-head">
+      <span class="eyebrow">AI case pack</span>
+      <h3>Case summary for the police</h3>
+      <p class="dim">If something has happened more than once, paste each incident as its own paragraph (with dates where you know them). The AI builds one clear timeline you can hand to the police, a lawyer or a helpline counsellor.</p>
+    </div>
+    <div class="field">
+      <label for="caseEntries">Incident notes - one incident per paragraph</label>
+      <textarea id="caseEntries" rows="6" maxlength="6000" placeholder="On 3 March around 8 pm, near the bus stop...&#10;&#10;On 10 March he called me from an unknown number..."></textarea>
+    </div>
+    <div class="row" style="align-items:center">
+      <button class="btn btn--sm btn--solid" id="caseSummaryBtn" type="button">Build case summary</button>
+      <button class="btn btn--sm" id="caseCopyBtn" type="button" hidden>Copy</button>
+      <span class="dim" id="caseStatus" style="font-size:.78rem"></span>
+    </div>
+    <div class="complaint-out" id="caseOut" hidden style="margin-top:10px;white-space:pre-wrap"></div>
+  </section>
 </main>
 
 <footer class="footer">
@@ -236,7 +274,7 @@
     <button class="x" id="chatClose" aria-label="Close chat">&#10005;</button>
   </div>
   <div class="chat-setup" id="chatSetup" hidden>
-    <p class="dim" style="font-size:.78rem;margin:0 0 10px">The assistant needs a free AI key, kept only on this device. Get one at console.groq.com (keys start with gsk_) or aistudio.google.com (keys start with AIza).</p>
+    <p class="dim" style="font-size:.78rem;margin:0 0 10px">Works out of the box on a free shared AI (rate-limited, no key needed). For more speed and higher limits you can paste your own free key - Groq (gsk_) or Google (AIza); it is kept only on this device.</p>
     <div class="field">
       <label for="chatKey">AI key</label>
       <input id="chatKey" type="password" placeholder="Paste your key here" autocomplete="off">
@@ -257,9 +295,9 @@
 
 <div class="toast-host" id="toastHost" aria-live="polite" aria-atomic="false"></div>
 
-<script src="assets/js/i18n.js?v=13"></script>
-<script src="assets/js/data.js?v=13"></script>
-<script src="assets/js/core.js?v=13"></script>
-<script src="assets/js/complaint.js?v=13"></script>
+<script src="assets/js/i18n.js?v=15"></script>
+<script src="assets/js/data.js?v=15"></script>
+<script src="assets/js/core.js?v=15"></script>
+<script src="assets/js/complaint.js?v=15"></script>
 </body>
 </html>

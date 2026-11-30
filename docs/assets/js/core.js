@@ -282,16 +282,21 @@
   // backed by a live AI provider. There is no local canned-answer fallback.
   // The assistant runs entirely on the server, which is where the AI key lives.
   // Nothing secret is ever stored in the browser.
+  // The server's local triage decides urgency, so one-tap emergency actions
+  // arrive even when the AI itself is off; that result is stashed separately.
+  let lastTriage = null;
   async function askServer(msg) {
+    lastTriage = null;
     const r = await SS.api('/api/chat', {
       method: 'POST',
       body: { message: msg, lang: LANG },
       timeout: 25000
     });
+    if (r && (r.urgency || r.actions)) lastTriage = { urgency: r.urgency || 'normal', actions: r.actions || [] };
     // 'unavailable' means the server itself has no working AI right now, so it is
     // worth trying a key saved on this device before giving up.
-    if (r && r.reply && r.source !== 'unavailable') return String(r.reply).trim();
-    return null;
+    if (!r || !r.reply || r.source === 'unavailable') return null;
+    return String(r.reply).trim();
   }
 
   const AI_SYSTEM =
@@ -365,20 +370,17 @@
 
   async function directCall(msg) {
     const cfg = SS.getAI();
-    const provider = cfg.provider || '';
-    const key = String(cfg.key || '').trim();
+    let provider = cfg.provider || '';
+    let key = String(cfg.key || '').trim();
     const configured = String(cfg.model || '').trim();
     const langName = { en: 'English', hi: 'Hindi', kn: 'Kannada' }[LANG] || 'English';
     const system = AI_SYSTEM + ' Reply in ' + langName + '.';
 
-    if (!provider) {
-      return { error: 'No AI key saved yet. Tap the gear icon in this chat and paste a free key.' };
-    }
-    if (!provider) {
-      return { error: 'No AI key saved yet.' };
-    }
-    if (!key) {
-      return { error: 'No API key saved for ' + provider + '. Paste the key and press Save.' };
+    // No key on this device is fine: the free shared Pollinations AI needs none.
+    // A saved key just gets higher limits.
+    if (!provider || (!key && provider !== 'pollinations')) {
+      provider = 'pollinations';
+      key = '';
     }
 
     const ctrl = new AbortController();
@@ -395,10 +397,11 @@
         gemini: ['gemini-flash-latest', 'gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-1.5-flash'],
         groq: ['openai/gpt-oss-20b', 'openai/gpt-oss-120b'],
         openai: ['gpt-4o-mini', 'gpt-4o'],
-        openrouter: ['meta-llama/llama-3.1-8b-instruct:free']
+        openrouter: ['meta-llama/llama-3.1-8b-instruct:free'],
+        pollinations: ['openai-fast', 'gpt-oss-20b']
       };
       const diag = {};
-      const discovered = await discoverModels(provider, key, ctrl.signal, diag);
+      const discovered = provider === 'pollinations' ? [] : await discoverModels(provider, key, ctrl.signal, diag);
       let models = (configured ? [configured] : []).concat(discovered, SAFETY[provider] || []);
       models = models.filter((m, i) => m && models.indexOf(m) === i);
 
@@ -432,13 +435,16 @@
         const bases = {
           groq: 'https://api.groq.com/openai/v1',
           openai: 'https://api.openai.com/v1',
-          openrouter: 'https://openrouter.ai/api/v1'
+          openrouter: 'https://openrouter.ai/api/v1',
+          pollinations: 'https://text.pollinations.ai/openai'
         };
         const base = bases[provider];
         if (!base) return { error: 'Unknown provider: ' + provider };
+        const headers = { 'Content-Type': 'application/json' };
+        if (key) headers.Authorization = 'Bearer ' + key;
         const r = await fetch(base + '/chat/completions', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+          headers,
           body: JSON.stringify({
             model: m,
             messages: [{ role: 'system', content: system }, { role: 'user', content: msg }],
@@ -511,6 +517,36 @@
     if (panel) panel.classList.remove('is-open');
   };
 
+  /* ---------- one-tap emergency actions (from the server triage) ---------- */
+  const CHAT_ACTIONS = {
+    call112: {
+      label: '\ud83d\udcde Call 112',
+      run() {
+        const isPhone = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+        if (isPhone) location.href = 'tel:112';
+        else SS.copyText('112', 'Emergency number copied: 112');
+      }
+    },
+    sos: { label: '\ud83d\udea8 Arm SOS', href: 'sos.html?arm=1' },
+    location: { label: '\ud83d\udccd Share my location', href: 'location.html' },
+    record: { label: '\ud83c\udfa5 Record evidence', href: 'evidence.html' },
+    helplines: { label: '\u260e\ufe0f Helplines', href: 'helplines.html' }
+  };
+
+  function addActions(row, actions) {
+    if (!row) return;
+    (actions || []).forEach((id) => {
+      const a = CHAT_ACTIONS[id];
+      if (!a) return;
+      const b = SS.el('button', { class: 'chip chip--action', type: 'button', text: a.label });
+      b.addEventListener('click', () => {
+        if (a.href) location.href = a.href;
+        else if (a.run) a.run();
+      });
+      row.appendChild(b);
+    });
+  }
+
   SS.chatSend = async function (text) {
     const input = $('#chatText');
     const msg = String(text != null ? text : (input ? input.value : '')).trim();
@@ -539,10 +575,21 @@
 
     if (!answer) {
       addMsg((why || 'The assistant could not answer just now.') +
-        ' Tap the gear icon above to add a free AI key.', 'bot');
+        ' Tap the gear icon above to add your own free AI key for higher limits.', 'bot');
       return;
     }
-    addMsg(answer, 'bot');
+    const urgency = (lastTriage && lastTriage.urgency) || 'normal';
+    const bubble = addMsg(answer, 'bot' + (urgency === 'emergency' ? ' msg--urgent' : ''));
+    const actions = (lastTriage && lastTriage.actions) || [];
+    lastTriage = null;
+    if (actions.length) {
+      const row = SS.el('div', { class: 'msg-actions' });
+      if (bubble && bubble.parentNode) bubble.parentNode.insertBefore(row, bubble.nextSibling);
+      else { const log = $('#chatLog'); if (log) log.appendChild(row); }
+      addActions(row, actions);
+      const log = $('#chatLog');
+      if (log) log.scrollTop = log.scrollHeight;
+    }
   };
 
   /* ---------- nav ---------- */
@@ -567,7 +614,7 @@
       if (cfg.key) {
         say('A key is saved (' + (cfg.provider || 'unknown') + '). The assistant can answer from this device.');
       } else {
-        say('No key saved. The assistant can only answer once a key is added or the server has one.');
+        say('No key saved. The assistant uses the free shared AI (no key needed); paste one here only if you hit rate limits.');
       }
     };
     btn.addEventListener('click', () => { box.hidden = !box.hidden; if (!box.hidden) refresh(); });

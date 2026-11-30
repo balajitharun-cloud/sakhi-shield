@@ -95,6 +95,7 @@ async function main() {
   {
     const { doc } = await load('safety.html');
     check(doc.querySelectorAll('#tipsGrid .tip').length === 12, 'safety page renders 12 tips');
+    check(!!doc.querySelector('#coachSituation') && !!doc.querySelector('#coachBtn'), 'safety page has the AI coach panel');
   }
   {
     const { doc } = await load('rights.html');
@@ -118,6 +119,27 @@ async function main() {
     const { doc, win } = await load('complaint.html');
     check(doc.querySelector('#sheetRef').value.startsWith('SS-'), 'stamps a complainant reference');
     check(!!doc.querySelector('#a4sheet') && doc.querySelector('#a4sheet').className === 'a4', 'renders an A4-sized sheet');
+    check(!!doc.querySelector('#aiDraftBtn') && !!doc.querySelector('#aiDraftText'), 'complaint page has the AI F.I.R. drafter');
+    check(!!doc.querySelector('#caseSummaryBtn') && !!doc.querySelector('#caseEntries'), 'complaint page has the AI case summary');
+
+    // the AI drafter fills the form from a mocked server reply
+    win.fetch = async () => ({ ok: true, status: 200, json: async () => ({
+      source: 'ai',
+      draft: {
+        offence: 'Stalking', act: '', when: new Date(Date.now() - 86400000).toISOString(),
+        place: 'MG Road bus stop', people: 'Unknown man, about 30',
+        witnesses: '', property: '', injury: '',
+        description: 'A man has followed me near MG Road bus stop.',
+        action: 'Register an FIR', delay: '', earlier: ''
+      },
+      missing: ['What was he wearing?']
+    }) });
+    doc.querySelector('#aiDraftText').value = 'A man followed me near MG Road.';
+    doc.querySelector('#aiDraftBtn').click();
+    await new Promise((r) => setTimeout(r, 50));
+    check(doc.querySelector('#cPlace').value === 'MG Road bus stop', 'the AI drafter fills the place field');
+    check((doc.querySelector('#cDesc').value || '').length > 10, 'the AI drafter writes the description');
+    check(!doc.querySelector('#aiMissingWrap').hidden, 'the AI drafter lists what is still missing');
     check(!!doc.querySelector('#printArea'), 'has a print area');
 
     const fire = (sel) => doc.querySelector(sel).dispatchEvent(new win.Event('input', { bubbles: true }));
@@ -218,8 +240,8 @@ async function main() {
     const core = fs.readFileSync(path.join(DIR, 'assets/js/core.js'), 'utf8');
     check(core.includes('/api/chat'), 'the assistant calls the server endpoint');
     check(core.includes('detectProvider'), 'a pasted key is matched to a provider');
-    check(!core.includes('text.pollinations.ai'),
-      'the dead pollinations service is gone from the browser');
+    check(core.includes('text.pollinations.ai'),
+      'the browser falls back to the free keyless Pollinations AI');
     check(!/localAnswer|CHAT_INTENTS/.test(core), 'there is still no canned-answer fallback');
 
     const { win, doc } = await load('index.html');
