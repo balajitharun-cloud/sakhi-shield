@@ -140,6 +140,22 @@ async function main() {
     check(doc.querySelector('#cPlace').value === 'MG Road bus stop', 'the AI drafter fills the place field');
     check((doc.querySelector('#cDesc').value || '').length > 10, 'the AI drafter writes the description');
     check(!doc.querySelector('#aiMissingWrap').hidden, 'the AI drafter lists what is still missing');
+
+    // with no server at all (static hosting), the drafter falls back to the
+    // free keyless AI straight from the browser
+    win.fetch = async (url) => String(url).includes('/api/')
+      ? Promise.reject(new TypeError('Failed to fetch'))
+      : { ok: true, status: 200, json: async () => ({ choices: [{ message: { content:
+        'Here you go: ' + JSON.stringify({
+          offence: 'Physical assault', act: '', when: new Date().toISOString(),
+          place: 'Bus stop', people: '', accusedAddress: '', witnesses: '',
+          property: '', injury: '', description: 'He pushed me at the bus stop.',
+          action: 'Register an FIR', missing: ['What did he look like?']
+        }) + ' }' } }] }) };
+    doc.querySelector('#aiDraftText').value = 'A man pushed me at the bus stop.';
+    doc.querySelector('#aiDraftBtn').click();
+    await new Promise((r) => setTimeout(r, 50));
+    check(doc.querySelector('#cPlace').value === 'Bus stop', 'with no server, the drafter still fills the form (browser AI)');
     check(!!doc.querySelector('#printArea'), 'has a print area');
 
     const fire = (sel) => doc.querySelector(sel).dispatchEvent(new win.Event('input', { bubbles: true }));

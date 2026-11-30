@@ -220,8 +220,89 @@
   sync();
 
   /* ============================================================
-     AI helpers - F.I.R. drafter and case summary (server AI)
+     AI helpers - F.I.R. drafter and case summary
+
+     They ask the server first (POST /api/ai/...). When there is no
+     server connected (static hosting) they ask the free keyless AI
+     straight from the browser, with the same prompts as the server.
      ============================================================ */
+  const langName = () => ({ en: 'English', hi: 'Hindi', kn: 'Kannada' }[SS.getLang()] || 'English');
+
+  const DRAFT_SYSTEM =
+    'You help a woman in India turn what she saw and felt into the fields of a formal ' +
+    'First Information Report complaint sheet. Use ONLY the facts she gave you - never ' +
+    'invent names, times, places or details. Write the description as a calm first-person ' +
+    'narrative in chronological order. Suggest the most likely nature of offence from: ' +
+    'stalking/following, physical assault, sexual harassment, domestic violence, ' +
+    'cyber harassment/online abuse, criminal intimidation/threats, eve-teasing/obscene behaviour, other. ' +
+    'Do not guess BNS/IPC sections unless she names one; leave act empty otherwise. ' +
+    'In "missing" list up to 5 short questions about important facts she did not provide. ' +
+    'Answer with ONLY a JSON object with these keys: offence, act, when, place, people, ' +
+    'accusedAddress, witnesses, property, injury, description, action, missing. ' +
+    '"action" is one of: Register an FIR, Take legal action against the offender, ' +
+    'Protection order, Mediation / counselling. "missing" is an array of strings. ' +
+    'Leave a key "" (empty string) when the user did not say.';
+
+  const SUMMARY_SYSTEM =
+    'You prepare a concise case summary that a woman can hand to the police, a lawyer or ' +
+    'a support organisation in India. From the incident notes she gives you, produce: ' +
+    '(1) a one-paragraph overview, (2) a chronological timeline as a numbered list using ' +
+    'only the dates/times she gave (write "date not known" rather than guessing), and ' +
+    '(3) a short "Points for the police" list of facts and patterns worth noting. ' +
+    'Use ONLY her facts. Keep the whole answer under 350 words.';
+
+  const clamp = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
+
+  // Pull the first JSON object out of an AI reply that may be wrapped in
+  // prose or code fences; tries each closing brace from the last one back,
+  // so trailing text with a stray '}' cannot break the parse.
+  function extractJson(s) {
+    const start = s.indexOf('{');
+    if (start < 0) return null;
+    for (let end = s.lastIndexOf('}'); end > start; end = s.lastIndexOf('}', end - 1)) {
+      try { return JSON.parse(s.slice(start, end + 1)); } catch (e) { /* try a shorter object */ }
+    }
+    return null;
+  }
+
+  async function callDraft(text, lang) {
+    try {
+      const r = await SS.api('/api/ai/draft', { method: 'POST', body: { text, lang }, timeout: 30000 });
+      if (r && r.source === 'ai' && r.draft) return r;
+      if (r && r.error) throw new Error(r.error);
+      throw new Error('unavailable');
+    } catch (e) {
+      const raw = await SS.aiAsk(DRAFT_SYSTEM + ' Reply in ' + langName() + '.', text, { timeout: 30000, maxTokens: 900 });
+      let j = extractJson(String(raw));
+      if (!j) throw new Error('The AI reply was not usable - try again.');
+      const draft = {
+        offence: clamp(j.offence, 200), act: clamp(j.act, 200), when: clamp(j.when, 60),
+        place: clamp(j.place, 200), people: clamp(j.people, 200),
+        accusedAddress: clamp(j.accusedAddress, 200), witnesses: clamp(j.witnesses, 200),
+        property: clamp(j.property, 200), injury: clamp(j.injury, 200),
+        description: clamp(j.description, 4000), action: clamp(j.action, 200),
+        delay: clamp(j.delay, 200), earlier: clamp(j.earlier, 20)
+      };
+      const missing = Array.isArray(j.missing)
+        ? j.missing.filter((s) => typeof s === 'string' && s.trim()).map((s) => s.trim().slice(0, 160)).slice(0, 5)
+        : [];
+      return { source: 'ai', draft, missing };
+    }
+  }
+
+  async function callSummary(entries, lang) {
+    try {
+      const r = await SS.api('/api/ai/case-summary', { method: 'POST', body: { entries, lang }, timeout: 30000 });
+      if (r && r.source === 'ai' && r.summary) return r;
+      if (r && r.error) throw new Error(r.error);
+      throw new Error('unavailable');
+    } catch (e) {
+      const user = entries.map((s, i) => 'Incident ' + (i + 1) + ':\n' + s).join('\n\n');
+      const raw = await SS.aiAsk(SUMMARY_SYSTEM + ' Reply in ' + langName() + '.', user, { timeout: 30000, maxTokens: 900 });
+      return { source: 'ai', summary: String(raw).trim().slice(0, 6000) };
+    }
+  }
+
   function setSelect(sel, value) {
     const n = $(sel);
     if (!n || !value) return false;
@@ -254,7 +335,7 @@
     draftBtn.disabled = true;
     if (draftStatus) draftStatus.textContent = 'Drafting\u2026';
     try {
-      const r = await SS.api('/api/ai/draft', { method: 'POST', body: { text, lang: SS.getLang() }, timeout: 30000 });
+      const r = await callDraft(text, SS.getLang());
       if (r.source === 'invalid') { SS.toast(r.error || 'Write what happened first', 'err'); return; }
       if (r.source !== 'ai' || !r.draft) {
         if (draftStatus) draftStatus.textContent = r.error || 'The AI service is not available right now.';
@@ -299,7 +380,7 @@
     sumBtn.disabled = true;
     if (sumStatus) sumStatus.textContent = 'Building\u2026';
     try {
-      const r = await SS.api('/api/ai/case-summary', { method: 'POST', body: { entries, lang: SS.getLang() }, timeout: 30000 });
+      const r = await callSummary(entries, SS.getLang());
       if (r.source === 'invalid') { SS.toast(r.error || 'Paste at least one incident note', 'err'); return; }
       if (r.source !== 'ai' || !r.summary) {
         if (sumStatus) sumStatus.textContent = r.error || 'The AI service is not available right now.';
