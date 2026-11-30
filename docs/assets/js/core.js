@@ -312,7 +312,7 @@
   function detectProvider(key) {
     const k = String(key || '').trim();
     if (/^gsk_/.test(k)) return 'groq';
-    if (/^AIza/.test(k)) return 'gemini';
+    if (/^AIza/.test(k) || /^AQ\./.test(k)) return 'gemini';
     if (/^sk-or-/.test(k)) return 'openrouter';
     if (/^sk-/.test(k)) return 'openai';
     return null;
@@ -339,10 +339,13 @@
     try {
       if (provider === 'gemini') {
         const list = 'https://generativelanguage.googleapis.com/';
-        let r = await fetch(list + 'v1beta/models?key=' + encodeURIComponent(key), { signal });
+        // New AI Studio 'Auth keys' (AQ.) are only accepted via the header,
+        // so never pass the key as a query parameter.
+        const gheaders = { 'x-goog-api-key': key };
+        let r = await fetch(list + 'v1beta/models', { headers: gheaders, signal });
         if (!r.ok && r.status === 404) {
           // older keys/accounts sometimes only answer on v1
-          r = await fetch(list + 'v1/models?key=' + encodeURIComponent(key), { signal });
+          r = await fetch(list + 'v1/models', { headers: gheaders, signal });
         }
         if (!r.ok) { if (diag) diag.listStatus = r.status; return []; }
         const d = await r.json().catch(() => null);
@@ -400,10 +403,10 @@
       for (const m of models) {
         if (provider === 'gemini') {
           const url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
-            m + ':generateContent?key=' + encodeURIComponent(key);
+            m + ':generateContent';
           const r = await fetch(url, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
             body: JSON.stringify({
               systemInstruction: { parts: [{ text: system }] },
               contents: [{ role: 'user', parts: [{ text: user }] }],
@@ -674,7 +677,7 @@
         // the most common paste here - and let the provider's own error explain.
         SS.setAI({ provider: 'gemini', key: raw, model: '' });
         refresh();
-        SS.toast('Saved - will try it as a Gemini key. Gemini keys normally start with "AIza", Groq keys with "gsk_".', 'ok');
+        SS.toast('Saved - will try it as a Gemini key. Gemini keys start with "AIza" or the newer "AQ.", Groq keys with "gsk_".', 'ok');
       }
     });
     const clear = $('#chatKeyClear');

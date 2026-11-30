@@ -294,6 +294,11 @@ async function main() {
     click(doc.querySelector('#chatKeySave'));
     check(win.SS.getAI().provider === 'gemini', 'detects a Google key from its shape');
 
+    // the newer AI Studio Auth keys start with AQ.
+    doc.querySelector('#chatKey').value = 'AQ.Ab8ExampleKeyValue';
+    click(doc.querySelector('#chatKeySave'));
+    check(win.SS.getAI().provider === 'gemini', 'detects the new AQ. Google key format');
+
     // 1. the server answers -> use it
     win.SS.setAI({ provider: 'groq', key: 'gsk_abc123', model: '' });
     win.fetch = async () => ({ ok: true, status: 200, json: async () => ({ reply: 'SERVER OK', source: 'ai' }) });

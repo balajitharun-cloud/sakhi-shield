@@ -104,9 +104,10 @@ const PROVIDERS = {
   gemini: {
     models: () => (MODEL ? [MODEL] : ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.0-flash']),
     request: (model, system, user) => ({
-      url: 'https://generativelanguage.googleapis.com/v1beta/models/' + model +
-           ':generateContent?key=' + encodeURIComponent(KEY),
-      headers: { 'Content-Type': 'application/json' },
+      // New AI Studio 'Auth keys' (AQ.) are only accepted via the header,
+      // so never pass the key as a query parameter.
+      url: 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': KEY },
       body: {
         systemInstruction: { parts: [{ text: system }] },
         contents: [{ role: 'user', parts: [{ text: user }] }],
