@@ -102,7 +102,7 @@ const PROVIDERS = {
   },
 
   gemini: {
-    models: () => (MODEL ? [MODEL] : ['gemini-3.8-flash', 'gemini-2.5-flash']),
+    models: () => (MODEL ? [MODEL] : ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.0-flash']),
     request: (model, system, user) => ({
       url: 'https://generativelanguage.googleapis.com/v1beta/models/' + model +
            ':generateContent?key=' + encodeURIComponent(KEY),
