@@ -23,11 +23,16 @@ function langName(lang) {
 }
 
 // Pull the first JSON object out of a model reply (models like to wrap things
-// in ```json fences or add a sentence of apology).
+// in ```json fences or add a sentence of apology). Tries each closing brace
+// from the last one back, so trailing prose with a stray '}' cannot break it.
 function extractJson(text) {
-  const m = String(text || '').match(/\{[\s\S]*\}/);
-  if (!m) return null;
-  try { return JSON.parse(m[0]); } catch (e) { return null; }
+  const s = String(text || '');
+  const start = s.indexOf('{');
+  if (start < 0) return null;
+  for (let end = s.lastIndexOf('}'); end > start; end = s.lastIndexOf('}', end - 1)) {
+    try { return JSON.parse(s.slice(start, end + 1)); } catch (e) { /* try a shorter object */ }
+  }
+  return null;
 }
 
 function field(v, max) {

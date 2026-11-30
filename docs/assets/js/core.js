@@ -368,23 +368,10 @@
     }
   }
 
-  async function directCall(msg) {
-    const cfg = SS.getAI();
-    let provider = cfg.provider || '';
-    let key = String(cfg.key || '').trim();
-    const configured = String(cfg.model || '').trim();
-    const langName = { en: 'English', hi: 'Hindi', kn: 'Kannada' }[LANG] || 'English';
-    const system = AI_SYSTEM + ' Reply in ' + langName + '.';
-
-    // No key on this device is fine: the free shared Pollinations AI needs none.
-    // A saved key just gets higher limits.
-    if (!provider || (!key && provider !== 'pollinations')) {
-      provider = 'pollinations';
-      key = '';
-    }
-
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 25000);
+  // One chat-completion attempt with a specific provider, shared by the chat
+  // (directCall) and the AI panels (SS.aiAsk). Returns { reply } or { error }.
+  async function callProvider(provider, key, configured, system, user, ctrl, maxTokens) {
+    const mt = maxTokens || 400;
     const describe = (status, detail) =>
       provider + ' returned HTTP ' + status + (detail ? ' - ' + detail : '');
 
@@ -415,7 +402,8 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               systemInstruction: { parts: [{ text: system }] },
-              contents: [{ role: 'user', parts: [{ text: msg }] }]
+              contents: [{ role: 'user', parts: [{ text: user }] }],
+              generationConfig: { temperature: 0.3, maxOutputTokens: mt }
             }),
             signal: ctrl.signal
           });
@@ -447,9 +435,9 @@
           headers,
           body: JSON.stringify({
             model: m,
-            messages: [{ role: 'system', content: system }, { role: 'user', content: msg }],
+            messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
             temperature: 0.3,
-            max_tokens: 400
+            max_tokens: mt
           }),
           signal: ctrl.signal
         });
@@ -470,11 +458,57 @@
       return last ? { error: last.error + extra }
                   : { error: provider + ' had no usable model.' + extra };
     } catch (e) {
-      return { error: (e && e.name === 'AbortError') ? 'Timed out after 25s.' : 'Network error: ' + (e && e.message) };
+      return { error: (e && e.name === 'AbortError') ? 'The AI did not answer in time.' : 'Network error: ' + (e && e.message) };
+    }
+  }
+
+  async function directCall(msg) {
+    const cfg = SS.getAI();
+    let provider = cfg.provider || '';
+    let key = String(cfg.key || '').trim();
+    const configured = String(cfg.model || '').trim();
+    const langName = { en: 'English', hi: 'Hindi', kn: 'Kannada' }[LANG] || 'English';
+    const system = AI_SYSTEM + ' Reply in ' + langName + '.';
+
+    // No key on this device is fine: the free shared Pollinations AI needs none.
+    // A saved key just gets higher limits.
+    if (!provider || (!key && provider !== 'pollinations')) {
+      provider = 'pollinations';
+      key = '';
+    }
+
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 25000);
+    try {
+      return await callProvider(provider, key, configured, system, msg, ctrl);
     } finally {
       clearTimeout(timer);
     }
   }
+
+  // Generic one-shot AI from the browser, used by the AI panels (F.I.R.
+  // drafter, safety coach, case summary) when no server is connected: the
+  // saved key if there is one, else the free keyless Pollinations AI.
+  // Resolves with text or throws with a readable message.
+  SS.aiAsk = async function (system, user, opts) {
+    const o = opts || {};
+    const cfg = SS.getAI();
+    let provider = cfg.provider || '';
+    let key = String(cfg.key || '').trim();
+    if (!provider || (!key && provider !== 'pollinations')) {
+      provider = 'pollinations';
+      key = '';
+    }
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), o.timeout || 30000);
+    try {
+      const r = await callProvider(provider, key, String(o.model || ''), system, user, ctrl, o.maxTokens);
+      if (r && r.reply) return r.reply;
+      throw new Error((r && r.error) || 'The AI did not answer.');
+    } finally {
+      clearTimeout(timer);
+    }
+  };
 
   SS.askDirect = async function (msg) { const r = await directCall(msg); return r.reply || null; };
   SS.askDirectDebug = directCall;
