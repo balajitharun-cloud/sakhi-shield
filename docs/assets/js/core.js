@@ -661,13 +661,21 @@
     btn.addEventListener('click', () => { box.hidden = !box.hidden; if (!box.hidden) refresh(); });
     const save = $('#chatKeySave');
     if (save) save.addEventListener('click', () => {
-      const raw = keyIn ? keyIn.value.trim() : '';
+      let raw = keyIn ? keyIn.value.trim() : '';
       if (!raw) { SS.toast('Paste a key first', 'err'); return; }
+      raw = raw.replace(/^(api[ -]?key|key)\s*[:=]\s*/i, '').replace(/^["'`]+|["'`]+$/g, '').trim();
       const provider = detectProvider(raw);
-      if (!provider) { SS.toast('That does not look like a Groq or Google key', 'err'); return; }
-      SS.setAI({ provider: provider, key: raw, model: '' });
-      refresh();
-      SS.toast('Key saved on this device', 'ok');
+      if (provider) {
+        SS.setAI({ provider: provider, key: raw, model: '' });
+        refresh();
+        SS.toast('Key saved on this device', 'ok');
+      } else {
+        // Unknown shape: do not block the user. Try it as a Gemini key - that is
+        // the most common paste here - and let the provider's own error explain.
+        SS.setAI({ provider: 'gemini', key: raw, model: '' });
+        refresh();
+        SS.toast('Saved - will try it as a Gemini key. Gemini keys normally start with "AIza", Groq keys with "gsk_".', 'ok');
+      }
     });
     const clear = $('#chatKeyClear');
     if (clear) clear.addEventListener('click', () => {
