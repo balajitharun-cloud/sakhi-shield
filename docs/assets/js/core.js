@@ -338,8 +338,12 @@
   async function discoverModels(provider, key, signal, diag) {
     try {
       if (provider === 'gemini') {
-        const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?key=' +
-          encodeURIComponent(key), { signal });
+        const list = 'https://generativelanguage.googleapis.com/';
+        let r = await fetch(list + 'v1beta/models?key=' + encodeURIComponent(key), { signal });
+        if (!r.ok && r.status === 404) {
+          // older keys/accounts sometimes only answer on v1
+          r = await fetch(list + 'v1/models?key=' + encodeURIComponent(key), { signal });
+        }
         if (!r.ok) { if (diag) diag.listStatus = r.status; return []; }
         const d = await r.json().catch(() => null);
         const names = ((d && d.models) || [])
@@ -381,7 +385,7 @@
       // 'gemini-flash-latest' is an alias Google keeps pointed at a live model,
       // so it survives retirements.
       const SAFETY = {
-        gemini: ['gemini-flash-latest', 'gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-1.5-flash'],
+        gemini: ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'],
         groq: ['openai/gpt-oss-20b', 'openai/gpt-oss-120b'],
         openai: ['gpt-4o-mini', 'gpt-4o'],
         openrouter: ['meta-llama/llama-3.1-8b-instruct:free'],
@@ -454,7 +458,10 @@
       }
       const extra = ' [model list: ' + (discovered.length ? discovered.length + ' found' : 'none') +
         (diag.listStatus ? ', HTTP ' + diag.listStatus : '') +
-        '; tried: ' + models.slice(0, 3).join(', ') + ']';
+        '; tried: ' + models.slice(0, 3).join(', ') + ']' +
+        (last && /HTTP 404/.test(last.error)
+          ? ' - every model name was refused. Get a fresh free key at aistudio.google.com and paste it again.'
+          : '');
       return last ? { error: last.error + extra }
                   : { error: provider + ' had no usable model.' + extra };
     } catch (e) {
@@ -654,13 +661,21 @@
     btn.addEventListener('click', () => { box.hidden = !box.hidden; if (!box.hidden) refresh(); });
     const save = $('#chatKeySave');
     if (save) save.addEventListener('click', () => {
-      const raw = keyIn ? keyIn.value.trim() : '';
+      let raw = keyIn ? keyIn.value.trim() : '';
       if (!raw) { SS.toast('Paste a key first', 'err'); return; }
+      raw = raw.replace(/^(api[ -]?key|key)\s*[:=]\s*/i, '').replace(/^["'`]+|["'`]+$/g, '').trim();
       const provider = detectProvider(raw);
-      if (!provider) { SS.toast('That does not look like a Groq or Google key', 'err'); return; }
-      SS.setAI({ provider: provider, key: raw, model: '' });
-      refresh();
-      SS.toast('Key saved on this device', 'ok');
+      if (provider) {
+        SS.setAI({ provider: provider, key: raw, model: '' });
+        refresh();
+        SS.toast('Key saved on this device', 'ok');
+      } else {
+        // Unknown shape: do not block the user. Try it as a Gemini key - that is
+        // the most common paste here - and let the provider's own error explain.
+        SS.setAI({ provider: 'gemini', key: raw, model: '' });
+        refresh();
+        SS.toast('Saved - will try it as a Gemini key. Gemini keys normally start with "AIza", Groq keys with "gsk_".', 'ok');
+      }
     });
     const clear = $('#chatKeyClear');
     if (clear) clear.addEventListener('click', () => {

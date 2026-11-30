@@ -277,10 +277,17 @@ async function main() {
     check(win.SS.getAI().provider === 'groq', 'detects a Groq key from its shape');
     check(win.SS.getAI().key === 'gsk_abc123', 'stores the key on the device');
 
-    // an unrecognised key is refused
+    // an unrecognised key is still saved and tried as a Gemini key
     doc.querySelector('#chatKey').value = 'not-a-key';
     click(doc.querySelector('#chatKeySave'));
-    check(win.SS.getAI().key === 'gsk_abc123', 'an unrecognised key is not saved');
+    check(win.SS.getAI().provider === 'gemini' && win.SS.getAI().key === 'not-a-key',
+      'an unrecognised key is saved as a Gemini attempt');
+
+    // copied-in quotes and labels are stripped before detection
+    doc.querySelector('#chatKey').value = 'key: "gsk_second"';
+    click(doc.querySelector('#chatKeySave'));
+    check(win.SS.getAI().provider === 'groq' && win.SS.getAI().key === 'gsk_second',
+      'quotes and key: labels are stripped before detection');
 
     // a Google key is recognised too
     doc.querySelector('#chatKey').value = 'AIzaSyExampleKeyValue';
