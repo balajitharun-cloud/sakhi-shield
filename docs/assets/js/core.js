@@ -190,9 +190,15 @@
     SS.store.set('ss_user', user || null);
   };
 
+  SS.apiError = function (message, status) {
+    const e = new Error(message);
+    e.status = status || 0;
+    return e;
+  };
+
   // Every request is bounded - a sleeping or unreachable host used to leave the
   // UI stuck on "Thinking..." forever.
-  SS.api = async function (path, opts) {
+  SS.apiFrom = async function (base, path, opts) {
     opts = opts || {};
     const headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
     const token = SS.getToken();
@@ -204,7 +210,7 @@
     try {
       let res;
       try {
-        res = await fetch(SS.getApiBase() + path, {
+        res = await fetch((base || '') + path, {
           method: opts.method || 'GET',
           headers,
           body: opts.body ? JSON.stringify(opts.body) : undefined,
@@ -222,13 +228,32 @@
       if (!res.ok) {
         // 404 on an /api/ path with no server configured = a purely static host.
         if (res.status === 404 && path.indexOf('/api/') === 0 && !SS.isBackendLikely()) {
-          throw new Error('No server is connected to this site yet.');
+          throw SS.apiError('No server is connected to this site yet.', res.status);
         }
-        throw new Error((data && data.error) || ('Request failed (' + res.status + ')'));
+        throw SS.apiError((data && data.error) || ('Request failed (' + res.status + ')'), res.status);
       }
       return data || {};
     } finally {
       clearTimeout(timer);
+    }
+  };
+
+  SS.api = function (path, opts) {
+    return SS.apiFrom(SS.getApiBase(), path, opts);
+  };
+
+  // Account endpoints: this site deploys its own serverless API (the api/
+  // folder) next to the pages, so same origin is tried first and the
+  // configured backend (e.g. Render) is the fallback for static-only hosts.
+  SS.apiAuto = async function (path, opts) {
+    try {
+      return await SS.apiFrom('', path, opts);
+    } catch (e) {
+      const base = SS.getApiBase();
+      if (!base) throw e;
+      const noApiHere = (e && e.status === 404) || (e && String(e.message).indexOf('No server') === 0);
+      if (!noApiHere) throw e;
+      return SS.apiFrom(base, path, opts);
     }
   };
 

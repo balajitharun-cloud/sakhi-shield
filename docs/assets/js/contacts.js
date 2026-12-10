@@ -24,7 +24,12 @@
       const del = el('button', { class: 'btn btn--sm btn--ghost contact__del', text: '\u2715' });
       del.setAttribute('aria-label', 'Remove ' + c.name);
       del.addEventListener('click', () => {
+        const c = contacts[i];
         contacts.splice(i, 1); SS.setContacts(contacts); render();
+        if (c && c._id && SS.getUser()) {
+          SS.apiAuto('/api/contacts/' + c._id, { method: 'DELETE', timeout: 12000 })
+            .catch(() => SS.toast('Removed on this device only', 'err'));
+        }
         SS.toast('Removed ' + c.name);
       });
       row.appendChild(del);
@@ -39,10 +44,22 @@
     const phone = $('#cPhone').value.trim();
     if (!name || !phone) return;
     if (contacts.length >= 8) { SS.toast('Up to 8 trusted contacts', 'err'); return; }
-    contacts.push({ name, phone });
+    const c = { name, phone };
+    contacts.push(c);
     SS.setContacts(contacts); render(); form.reset();
     SS.toast('Added ' + name, 'ok');
+    pushAdd(c);
   });
+
+  // Signed in: every change is mirrored to the account's database as well.
+  function pushAdd(c) {
+    if (!SS.getUser()) return;
+    SS.apiAuto('/api/contacts', { method: 'POST', body: { name: c.name, phone: c.phone || '', email: c.email || '' }, timeout: 12000 })
+      .then((r) => {
+        if (r && r.contact) { c._id = r.contact.id; SS.setContacts(contacts); }
+      })
+      .catch(() => SS.toast('Saved on this device only - sign in on the Account page to sync', 'err'));
+  }
 
   render();
 })();

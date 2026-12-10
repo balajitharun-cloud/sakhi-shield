@@ -344,9 +344,9 @@ async function main() {
     check(comp.text.includes('id="reportHtmlBtn"'), 'complaint page can export the A4 sheet');
     check(comp.text.includes('Bharatiya Nagarik Suraksha Sanhita'), 'FIR sheet cites the correct statute');
     const gone = await raw('GET', base + '/account.html');
-    check(gone.status === 404, 'the account page is gone');
+    check(gone.status === 200 && gone.text.includes('id="loginForm"'), 'the account page exists with login and register forms');
     check(!comp.text.includes('reportCloudBtn'), 'the complaint sheet has no cloud-save button');
-    check(!homeHtml.includes('account.html'), 'nothing links to an account page');
+    check(homeHtml.includes('account.html'), 'the home page links to the account page');
     const sosjs = await raw('GET', base + '/assets/js/sos.js');
     check(sosjs.text.includes('/api/sos'), 'frontend is wired to the SOS endpoint');
     check(sosjs.text.includes('requestPermission'), 'frontend requests motion-sensor permission');

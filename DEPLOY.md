@@ -4,8 +4,9 @@ Two pieces, deployed separately:
 
 | Piece | Where | What it does |
 |---|---|---|
-| Front-end | GitHub Pages (already live) | All 10 pages. Works offline. |
+| Front-end | GitHub Pages (already live) | All 11 pages. Works offline. |
 | Backend | Render | The AI assistant (and the API for SOS alerts / live-location links) |
+| Accounts + database | Vercel | Serverless API in `api/` - account creation and contact sync on Vercel Postgres |
 
 GitHub Pages cannot run a Node server, so the backend needs its own host. The
 front-end works fully offline without it. **Sakhi Assistant** is the one feature
@@ -59,8 +60,9 @@ rebuild (`python3 build_pages.py`), then commit.
   and is sent only to the AI provider the user chose.
 - Trusted contacts, evidence and the F.I.R. draft stay on the device (localStorage
   and IndexedDB). Nothing is uploaded.
-- The server hashes passwords with bcrypt and issues short-lived JWTs, but the
-  front-end no longer exposes an account screen.
+- The server hashes passwords with bcrypt and issues short-lived JWTs, and the
+  Account page (`account.html`) now exposes sign-in; accounts live in the
+  Vercel Postgres database (see section 5).
 
 ## 4. Optional - make the alerts actually send
 
@@ -82,6 +84,33 @@ There is no longer any working keyless provider - the old default (`pollinations
 now returns 500 or 402 Payment Required, which is why the assistant used to sit on
 "Thinking..." and give up. Both providers were checked directly: a bogus key returns
 a clean 401 from Groq and 400 from Google, so a real key works.
+
+## 5. Accounts and the database on Vercel (already wired, 3 clicks)
+
+The repo also contains a serverless API in `api/` that Vercel deploys next to the
+pages: account creation (`/api/auth/register`, `/api/auth/login`, `/api/auth/me`),
+trusted contacts (`/api/contacts`, `/api/contacts/:id`) and a health probe
+(`/api/health`). It stores everything in a Vercel Postgres database - the tables
+are created automatically on the first request.
+
+If your Vercel project uploads the repo root (it does when the project was created
+from this repository), then:
+
+1. In Vercel, open the project → **Storage** tab → **Create Database** →
+   **Postgres (Neon)** → connect it to this project. This injects `POSTGRES_URL`
+   into the project's environment variables. The free tier is enough to start.
+2. Add one more environment variable under **Settings → Environment Variables**:
+   `JWT_SECRET` = any long random string (this signs the login tokens).
+3. Make sure **Settings → Build & Output Settings** has *Root Directory* empty and
+   *Output Directory* `docs`, so both the static pages and the `api/` folder deploy.
+4. Redeploy. The Account page then works with no configuration - it tries the
+   same-origin API first and falls back to the Render backend.
+
+If the project currently uploads only the `docs/` folder directly, switch it to
+the repo root as in step 3, otherwise the `api/` folder is not deployed.
+
+Verify: open `https://<your-project>.vercel.app/api/health` - it should answer
+`{"ok":true,"db":true}`.
 
 ---
 

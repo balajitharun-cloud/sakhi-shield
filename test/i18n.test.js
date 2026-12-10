@@ -83,7 +83,7 @@ async function main() {
     const { doc } = await load('helplines.html');
     const active = doc.querySelector('.nav a.is-active');
     check(active && active.getAttribute('href') === 'helplines.html', 'highlights the current page in the nav');
-    check(doc.querySelectorAll('.nav a').length === 11, 'nav lists 10 pages plus Chat');
+    check(doc.querySelectorAll('.nav a').length === 12, 'nav lists 11 pages plus Chat');
   }
 
   console.log('\nfeature pages');
@@ -193,8 +193,8 @@ async function main() {
     check(doc.querySelector('#sheetRef').value !== oldRef, 'Clear issues a fresh reference number');
   }
   {
-    check(!fs.existsSync(path.join(DIR, 'account.html')), 'the account page has been removed');
-    check(!fs.existsSync(path.join(DIR, 'assets/js/account.js')), 'the account script has been removed');
+    check(fs.existsSync(path.join(DIR, 'account.html')), 'the account page exists');
+    check(fs.existsSync(path.join(DIR, 'assets/js/account.js')), 'the account script exists');
   }
   {
     const { doc } = await load('evidence.html');
