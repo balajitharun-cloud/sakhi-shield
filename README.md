@@ -58,6 +58,7 @@ sakhi-shield/
 - **Emergency triage in the chat** - the server classifies every message (locally, before and independent of the AI) and, when you describe something dangerous, marks the answer and shows one-tap actions: call 112, arm the SOS, share your location, record evidence, open the helplines. The SOS deep link (`sos.html?arm=1`) arms the SOS automatically.
 - **AI F.I.R. drafter** - on the complaint page, describe what happened in your own words (any language); the AI fills the form fields, writes the first-person narrative, and lists what information is still missing. You review and edit everything.
 - The three AI panels (drafter, coach, case summary) work on static hosting too: with no server connected the browser asks the free keyless AI directly, with the same prompts as the server.
+- **Cloud accounts (Supabase)** - optional sign-up/login on the Tools page. Signed-in users get their trusted contacts merged with a private cloud copy (viewable only by them, enforced by Row Level Security), complaints saved with a "Save to cloud" button on the complaint page, and SOS alerts recorded in the cloud even if the device is lost. Everything still works with no account.
 - **AI case summary** - paste each incident as its own paragraph and the AI builds a chronological timeline with points for the police, ready to hand to a station, a lawyer or a helpline counsellor.
 - **Personalised safety coach** - on the safety page, pick your situation (walking alone, cab ride, late night out...) and get a short, practical plan that names the Sakhi Shield tool to keep ready.
 - **SOS with automatic delivery**: arming it sends your live location to your trusted contacts by itself - no extra tap
@@ -199,6 +200,16 @@ Only the assistant needs the backend. The address is already baked in:
 ```
 
 Leave it empty when the Express server serves the page itself (the default).
+
+### Cloud accounts (Supabase)
+
+Accounts and the cloud database are hosted on Supabase and work from the
+static GitHub Pages site - no server needed. Tables used: `contacts`,
+`complaints`, `alerts`, `locations` (see the SQL in the Supabase dashboard's
+SQL editor history). Row Level Security keeps each user's rows private; the
+publishable key in `docs/assets/js/supabase.js` is public by design. To point
+the site at your own Supabase project, replace `SB_URL` and `SB_KEY` in
+`docs/assets/js/supabase.js`.
 
 ## Security notes
 

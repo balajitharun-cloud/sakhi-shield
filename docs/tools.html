@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/style.css?v=17">
+<link rel="stylesheet" href="assets/css/style.css?v=18">
 </head>
 <body>
 
@@ -123,6 +123,39 @@
 
     </div>
   </section>
+
+  <section id="account">
+    <div class="section-head">
+      <span class="eyebrow">Account</span>
+      <h2>Account &amp; cloud sync</h2>
+    </div>
+    <div class="card">
+      <p class="dim" style="font-size:.84rem;margin-top:0">Optional. Everything on this site works without an account. Sign in to back up your trusted contacts and save complaints in your own private cloud account &mdash; only you can ever read them.</p>
+      <div id="accountFormWrap">
+        <div class="field">
+          <label for="accEmail">Email</label>
+          <input id="accEmail" type="email" autocomplete="email" placeholder="you@example.com">
+        </div>
+        <div class="field">
+          <label for="accPass">Password</label>
+          <input id="accPass" type="password" autocomplete="current-password" minlength="6" placeholder="At least 6 characters">
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+          <button class="btn btn--solid" id="accLogin" type="button">Log in</button>
+          <button class="btn" id="accSignup" type="button">Create account</button>
+        </div>
+      </div>
+      <div id="accountSignedIn" hidden>
+        <p style="margin:0 0 8px">Signed in as <b id="accEmailShow"></b></p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn--solid" id="accSync" type="button">Sync now</button>
+          <button class="btn" id="accLogout" type="button">Log out</button>
+        </div>
+        <p class="dim" id="accSyncStatus" style="font-size:.8rem;margin:8px 0 0"></p>
+      </div>
+      <p class="dim" id="accStatus" style="font-size:.8rem;margin:10px 0 0"></p>
+    </div>
+  </section>
 </main>
 
 <footer class="footer">
@@ -188,10 +221,13 @@
 
 <div class="toast-host" id="toastHost" aria-live="polite" aria-atomic="false"></div>
 
-<script src="assets/js/i18n.js?v=17"></script>
-<script src="assets/js/data.js?v=17"></script>
-<script src="assets/js/core.js?v=17"></script>
-<script src="assets/js/tools.js?v=17"></script>
-<script src="assets/js/sos.js?v=17"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="assets/js/i18n.js?v=18"></script>
+<script src="assets/js/data.js?v=18"></script>
+<script src="assets/js/core.js?v=18"></script>
+<script src="assets/js/supabase.js?v=18"></script>
+<script src="assets/js/tools.js?v=18"></script>
+<script src="assets/js/account.js?v=18"></script>
+<script src="assets/js/sos.js?v=18"></script>
 </body>
 </html>

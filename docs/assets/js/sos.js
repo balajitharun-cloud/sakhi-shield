@@ -234,6 +234,16 @@
     const box = $('#sosDelivery');
     const say = (txt) => { if (box) box.textContent = txt; };
 
+    // Signed into a cloud account? Record the alert there too, so it is
+    // not lost even if this device is taken or wiped. Fire and forget:
+    // the SMS fallback below must never wait on the network.
+    if (SS.sbUser && SS.sbUser() && SS.cloudAlert) {
+      SS.cloudAlert({
+        lat: fix && fix.lat, lng: fix && fix.lng,
+        accuracy: fix && fix.acc, message: 'SOS from Sakhi Shield'
+      }).then((id) => { if (id) activeAlertId = id; }).catch(() => {});
+    }
+
     if (!SS.getToken()) {
       const contacts = SS.getContacts();
       if (!contacts.length) {

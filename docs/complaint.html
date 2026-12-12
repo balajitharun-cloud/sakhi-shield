@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/style.css?v=17">
+<link rel="stylesheet" href="assets/css/style.css?v=18">
 </head>
 <body>
 
@@ -132,6 +132,7 @@
     <button class="btn btn--solid" id="reportPrintBtn" type="button">Print / Save as PDF</button>
     <button class="btn" id="reportHtmlBtn" type="button">Download A4 sheet (.html)</button>
     <button class="btn" id="reportCopyBtn" type="button">Copy as text</button>
+    <button class="btn" id="reportCloudBtn" type="button">Save to cloud</button>
     <button class="btn" id="reportClearBtn" type="button">Clear</button>
   </div>
   <p class="dim no-print" style="font-size:.78rem;margin:0 0 16px" id="complaintHint"></p>
@@ -295,9 +296,11 @@
 
 <div class="toast-host" id="toastHost" aria-live="polite" aria-atomic="false"></div>
 
-<script src="assets/js/i18n.js?v=17"></script>
-<script src="assets/js/data.js?v=17"></script>
-<script src="assets/js/core.js?v=17"></script>
-<script src="assets/js/complaint.js?v=17"></script>
+<script src="assets/js/i18n.js?v=18"></script>
+<script src="assets/js/data.js?v=18"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="assets/js/core.js?v=18"></script>
+<script src="assets/js/supabase.js?v=18"></script>
+<script src="assets/js/complaint.js?v=18"></script>
 </body>
 </html>

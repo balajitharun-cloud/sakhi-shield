@@ -25,6 +25,7 @@
       del.setAttribute('aria-label', 'Remove ' + c.name);
       del.addEventListener('click', () => {
         contacts.splice(i, 1); SS.setContacts(contacts); render();
+        SS.cloudSyncQuietly && SS.cloudSyncQuietly();
         SS.toast('Removed ' + c.name);
       });
       row.appendChild(del);
@@ -41,8 +42,18 @@
     if (contacts.length >= 8) { SS.toast('Up to 8 trusted contacts', 'err'); return; }
     contacts.push({ name, phone });
     SS.setContacts(contacts); render(); form.reset();
+    SS.cloudSyncQuietly && SS.cloudSyncQuietly();
     SS.toast('Added ' + name, 'ok');
   });
 
   render();
+
+  // Signed in? Merge the cloud copy so this device and the account agree.
+  if (SS.cloudSyncContacts) {
+    SS.cloudSyncContacts().then((r) => {
+      if (r && !r.skipped && (r.pulled || r.pushed)) {
+        contacts = SS.getContacts(); render();
+      }
+    }).catch(() => {});
+  }
 })();
