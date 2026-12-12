@@ -114,6 +114,55 @@ async function main() {
     check(!!doc.querySelector('#fakeCallBtn') && !!doc.querySelector('#fakeCallOverlay'), 'tools page has the fake call');
     check(!!doc.querySelector('#timerStartBtn') && !!doc.querySelector('#checkinOverlay'), 'tools page has the check-in timer');
     check(!!doc.querySelector('.toggle[data-motion]'), 'tools page has the motion toggle');
+    // account section: sign in/up + sync, no separate page needed
+    check(!!doc.querySelector('#accLogin') && !!doc.querySelector('#accSignup'), 'account section has log in and create account');
+    check(!!doc.querySelector('#accSync') && !!doc.querySelector('#accLogout'), 'account section has sync and log out');
+    check(doc.querySelector('#accountSignedIn').hidden === true, 'signed-in panel starts hidden');
+  }
+  {
+    // without the CDN library the site must still work: no errors thrown
+    const { doc, errors } = await load('tools.html');
+    check(!!doc.querySelector('#accEmail'), 'account form renders without the Supabase CDN');
+    check(!errors.some((e) => /supabase/i.test(e)), 'missing Supabase library causes no page errors');
+  }
+  {
+    // contacts sync: with a mocked Supabase client, cloud-only rows are
+    // pulled in and local-only rows are pushed up
+    const fs2 = fs, path2 = path;
+    const html = fs2.readFileSync(path2.join(DIR, 'contacts.html'), 'utf8');
+    const inserted = [];
+    const cloudRows = [{ name: 'Amma', phone: '+919000000001' }];
+    const dom2 = new JSDOM(html, {
+      runScripts: 'dangerously', pretendToBeVisual: true,
+      resources: new LocalOnly(), url: 'file://' + path2.join(DIR, 'contacts.html'),
+      beforeParse(window) {
+        window.navigator.vibrate = () => true;
+        window.fetch = () => Promise.reject(new Error('offline in test'));
+        // jsdom has no localStorage during beforeParse - use a stub
+        const mem = { ss_user: JSON.stringify({ id: 'u1', email: 't@e.st' }) };
+        Object.defineProperty(window, 'localStorage', { value: {
+          getItem: (k) => (k in mem ? mem[k] : null),
+          setItem: (k, v) => { mem[k] = String(v); },
+          removeItem: (k) => { delete mem[k]; }
+        } });
+        window.supabase = {
+          createClient() {
+            return { from(table) {
+              return {
+                select() { return { eq: async () => ({ data: cloudRows.slice(), error: null }) }; },
+                insert(rows) { inserted.push(...rows); return { error: null }; }
+              };
+            }, auth: { getSession: async () => ({ data: { session: null } }) } };
+          }
+        };
+      }
+    });
+    await new Promise((r) => setTimeout(r, 50));
+    const win2 = dom2.window, doc2 = dom2.window.document;
+    const names = () => [...doc2.querySelectorAll('.contact__meta b')].map((n) => n.textContent);
+    check(names().some((n) => n === 'Amma'), 'cloud-only contact is pulled onto the device');
+    const stored = JSON.parse(win2.localStorage.getItem('ss_contacts'));
+    check(stored.some((c) => c.name === 'Amma'), 'pulled contact is stored locally');
   }
   {
     const { doc, win } = await load('complaint.html');
@@ -193,8 +242,9 @@ async function main() {
     check(doc.querySelector('#sheetRef').value !== oldRef, 'Clear issues a fresh reference number');
   }
   {
-    check(!fs.existsSync(path.join(DIR, 'account.html')), 'the account page has been removed');
-    check(!fs.existsSync(path.join(DIR, 'assets/js/account.js')), 'the account script has been removed');
+    check(!fs.existsSync(path.join(DIR, 'account.html')), 'there is still no standalone account page');
+    check(fs.existsSync(path.join(DIR, 'assets/js/account.js')), 'the account script exists again (cloud accounts are back)');
+    check(fs.existsSync(path.join(DIR, 'assets/js/supabase.js')), 'the Supabase cloud module exists');
   }
   {
     const { doc } = await load('evidence.html');

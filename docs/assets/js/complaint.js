@@ -201,6 +201,34 @@
   const copyBtn = $('#reportCopyBtn');
   if (copyBtn) copyBtn.addEventListener('click', () => SS.copyText(plainText(), 'Report copied as text'));
 
+  // Save the complaint to the signed-in user's cloud account.
+  const cloudBtn = $('#reportCloudBtn');
+  if (cloudBtn) cloudBtn.addEventListener('click', async () => {
+    if (!SS.sbUser || !SS.sbUser()) {
+      SS.toast('Log in on the Tools page first - your data stays on this device', 'err');
+      return;
+    }
+    sync();
+    cloudBtn.disabled = true;
+    try {
+      const row = {
+        ref: $('#sheetRef') ? $('#sheetRef').value : '',
+        offence: v('#cOffence'), station: v('#cStation'), place: v('#cPlace'),
+        happened_at: v('#cWhen'), people: v('#cPeople'), witnesses: v('#cWitness'),
+        injury: v('#cInjury'), action: v('#cAction'), earlier: v('#cPrev'),
+        description: v('#cDesc'), text: plainText(),
+        declared: decl && decl.checked ? true : false
+      };
+      const r = await SS.cloudSaveComplaint(row);
+      if (r && r.skipped) SS.toast('Cloud not available right now', 'err');
+      else SS.toast('Complaint saved to your account', 'ok');
+    } catch (e) {
+      SS.toast(e && e.message ? e.message : 'Could not save to the cloud', 'err');
+    } finally {
+      cloudBtn.disabled = false;
+    }
+  });
+
   const clearBtn = $('#reportClearBtn');
   if (clearBtn) clearBtn.addEventListener('click', () => {
     // text inputs and textareas
