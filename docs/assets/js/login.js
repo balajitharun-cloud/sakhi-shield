@@ -59,7 +59,15 @@
     return 'index.html';
   }
 
-  form.addEventListener('submit', async (e) => {
+  // The Node backend is the first choice; when it is not reachable (not
+  // deployed, asleep, or a different app lives at that address), fall back
+  // to Supabase auth, which works from any host with no server at all.
+  function looksLikeNoBackend(err) {
+    const m = err && err.message ? err.message : '';
+    return /Cannot reach the server|did not answer|No server is connected|Request failed \(/.test(m);
+  }
+
+  async function submit(e) {
     e.preventDefault();
     const email = (emailIn.value || '').trim();
     const pw = passIn.value || '';
@@ -78,11 +86,35 @@
         body: register ? { name, email, password: pw } : { email, password: pw },
         timeout: 25000
       });
+      if (!r || !r.token || !r.user) throw new Error('Request failed: the server answered with something this page does not understand.');
       SS.setSession(r.token, r.user);
+      location.replace(nextUrl());
+      return;
+    } catch (err) {
+      if (!looksLikeNoBackend(err)) {
+        say(err && err.message ? err.message : 'Sign-in failed.', true);
+        btn.disabled = false;
+        return;
+      }
+    }
+    await supabaseFallback(register, email, pw);
+  }
+
+  async function supabaseFallback(register, email, pw) {
+    if (!SS.cloudReady() || !SS.sbSignIn) {
+      say('No server is connected to this site yet, and no account service is available offline. Deploy the backend (see DEPLOY.md) and try again.', true);
+      btn.disabled = false;
+      return;
+    }
+    try {
+      const u = register ? await SS.sbSignUp(email, pw) : await SS.sbSignIn(email, pw);
+      if (!u && register) say('Account created. If email confirmation is on, check your inbox, then log in.', false);
       location.replace(nextUrl());
     } catch (err) {
       say(err && err.message ? err.message : 'Sign-in failed.', true);
       btn.disabled = false;
     }
-  });
+  }
+
+  form.addEventListener('submit', submit);
 })();
