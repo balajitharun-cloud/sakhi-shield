@@ -204,7 +204,7 @@
   // Save the complaint to the signed-in user's cloud account.
   const cloudBtn = $('#reportCloudBtn');
   if (cloudBtn) cloudBtn.addEventListener('click', async () => {
-    if (!SS.sbUser || !SS.sbUser()) {
+    if (!SS.fbUser || !SS.fbUser()) {
       SS.toast('Log in on the Tools page first - your data stays on this device', 'err');
       return;
     }

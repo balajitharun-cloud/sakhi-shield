@@ -49,11 +49,17 @@
   render();
 
   // Signed in? Merge the cloud copy so this device and the account agree.
-  if (SS.cloudSyncContacts) {
-    SS.cloudSyncContacts().then((r) => {
-      if (r && !r.skipped && (r.pulled || r.pushed)) {
-        contacts = SS.getContacts(); render();
-      }
-    }).catch(() => {});
-  }
+  // The Firebase module loads just after this script, so retry briefly.
+  let syncTries = 0;
+  (function whenCloudReady() {
+    if (SS.cloudSyncContacts) {
+      SS.cloudSyncContacts().then((r) => {
+        if (r && !r.skipped && (r.pulled || r.pushed)) {
+          contacts = SS.getContacts(); render();
+        }
+      }).catch(() => {});
+    } else if (++syncTries < 20) {
+      setTimeout(whenCloudReady, 300);
+    }
+  })();
 })();

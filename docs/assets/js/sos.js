@@ -237,7 +237,7 @@
     // Signed into a cloud account? Record the alert there too, so it is
     // not lost even if this device is taken or wiped. Fire and forget:
     // the SMS fallback below must never wait on the network.
-    if (SS.sbUser && SS.sbUser() && SS.cloudAlert) {
+    if (SS.fbUser && SS.fbUser() && SS.cloudAlert) {
       SS.cloudAlert({
         lat: fix && fix.lat, lng: fix && fix.lng,
         accuracy: fix && fix.acc, message: 'SOS from Sakhi Shield'
