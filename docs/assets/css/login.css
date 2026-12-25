@@ -167,6 +167,44 @@ img {
   opacity: 0.7;
   cursor: wait;
 }
+.login__divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: var(--small-font-size);
+  opacity: 0.8;
+  margin-bottom: 1.25rem;
+}
+.login__divider::before, .login__divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--white-color);
+  opacity: 0.6;
+}
+.login__google {
+  width: 100%;
+  padding: 0.85rem;
+  border-radius: 0.5rem;
+  border: 2px solid var(--white-color);
+  background-color: hsla(0, 0%, 100%, 0.1);
+  color: var(--white-color);
+  font-weight: var(--font-medium);
+  cursor: pointer;
+  margin-bottom: 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+}
+.login__google:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+.login__google svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
 .login__register {
   text-align: center;
   font-size: var(--small-font-size);

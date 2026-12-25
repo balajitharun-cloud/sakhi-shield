@@ -15,7 +15,7 @@
         nameIn = $('#login-name'), emailIn = $('#login-email'), passIn = $('#login-pass'),
         eye = $('#login-eye'), status = $('#loginStatus'),
         btn = $('#loginButton'), title = $('#loginTitle'),
-        switchLink = $('#loginSwitchLink');
+        switchLink = $('#loginSwitchLink'), googleBtn = $('#loginGoogle');
 
   let mode = 'login';
 
@@ -115,6 +115,58 @@
       btn.disabled = false;
     }
   }
+
+  /* ---------- Google sign-in ---------- */
+
+  // A finished OAuth round trip lands back on this page with the session
+  // in the URL; supabase-js stores it, then we go to the app.
+  (async function finishGoogleReturn() {
+    const h = location.hash || '', q = location.search || '';
+    const returned = h.indexOf('access_token') >= 0 || h.indexOf('error') >= 0 || q.indexOf('code=') >= 0;
+    if (!returned || !SS.cloudReady()) return;
+    say('Finishing Google sign-in\u2026');
+    try {
+      const u = await SS.sbSession();
+      if (u) { location.replace(nextUrl()); return; }
+      if (h.indexOf('error') >= 0) {
+        say('Google sign-in was cancelled or failed. Try again, or use email and password.', true);
+      }
+    } catch (e) {
+      say('Google sign-in could not be finished. Try again.', true);
+    }
+  })();
+
+  if (googleBtn) googleBtn.addEventListener('click', async () => {
+    if (!SS.cloudReady() || !SS.sbGoogleSignIn) {
+      say('Google sign-in needs the account service, which did not load. Check your connection and refresh.', true);
+      return;
+    }
+    googleBtn.disabled = true;
+    say('Opening Google sign-in\u2026');
+    try {
+      const url = await SS.sbGoogleSignIn(location.origin + location.pathname);
+      let blocked = '';
+      try {
+        // A disabled provider or a disallowed redirect answers with a JSON
+        // error instead of redirecting, so probe before sending the user off.
+        const probe = await fetch(url);
+        if (!probe.ok) {
+          let msg = '';
+          try { msg = (await probe.json()).msg || ''; } catch (e) { /* opaque */ }
+          if (/not enabled/i.test(msg)) {
+            blocked = 'Google sign-in is not enabled on the account service yet. Use email and password for now.';
+          } else if (/allow/i.test(msg)) {
+            blocked = 'This site address is not allowed as a Google sign-in redirect yet. Use email and password for now.';
+          }
+        }
+      } catch (e) { /* the normal case: the URL redirects on to Google */ }
+      if (blocked) { say(blocked, true); googleBtn.disabled = false; return; }
+      location.assign(url);
+    } catch (err) {
+      say(err && err.message ? err.message : 'Google sign-in failed.', true);
+      googleBtn.disabled = false;
+    }
+  });
 
   form.addEventListener('submit', submit);
 })();

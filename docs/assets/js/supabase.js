@@ -64,6 +64,28 @@
     return data && data.user;
   };
 
+  // The session, if one is stored in the browser (email sign-in or a
+  // finished OAuth round trip), for pages that need it right away.
+  SS.sbSession = async function () {
+    const sb = getClient();
+    if (!sb) return null;
+    const { data } = await sb.auth.getSession();
+    return data && data.session && data.session.user ? data.session.user : null;
+  };
+
+  // Start the Google OAuth round trip. Returns the authorize URL; the
+  // caller navigates to it. Supabase bounces back to redirectTo with the
+  // session in the URL, where supabase-js picks it up automatically.
+  SS.sbGoogleSignIn = async function (redirectTo) {
+    const sb = getClient();
+    if (!sb) throw new Error('Could not reach the sign-in service. Check your connection.');
+    const options = redirectTo ? { redirectTo: redirectTo } : {};
+    const { data, error } = await sb.auth.signInWithOAuth(
+      Object.assign({ provider: 'google' }, options && { options: options }));
+    if (error) throw error;
+    return data && data.url;
+  };
+
   SS.sbSignOut = async function () {
     const sb = getClient();
     if (sb) { try { await sb.auth.signOut(); } catch (e) { /* already out */ } }
