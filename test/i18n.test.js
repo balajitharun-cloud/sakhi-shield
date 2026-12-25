@@ -120,13 +120,13 @@ async function main() {
     check(doc.querySelector('#accountSignedIn').hidden === true, 'signed-in panel starts hidden');
   }
   {
-    // without the CDN library the site must still work: no errors thrown
+    // without the Firebase CDN library the site must still work: no errors thrown
     const { doc, errors } = await load('tools.html');
-    check(!!doc.querySelector('#accEmail'), 'account form renders without the Supabase CDN');
-    check(!errors.some((e) => /supabase/i.test(e)), 'missing Supabase library causes no page errors');
+    check(!!doc.querySelector('#accEmail'), 'account form renders without the Firebase library');
+    check(!errors.some((e) => /supabase|firebase/i.test(e)), 'missing Firebase library causes no page errors');
   }
   {
-    // contacts sync: with a mocked Supabase client, cloud-only rows are
+    // contacts sync: with a mocked Firebase bridge, cloud-only rows are
     // pulled in and local-only rows are pushed up
     const fs2 = fs, path2 = path;
     const html = fs2.readFileSync(path2.join(DIR, 'contacts.html'), 'utf8');
@@ -139,21 +139,17 @@ async function main() {
         window.navigator.vibrate = () => true;
         window.fetch = () => Promise.reject(new Error('offline in test'));
         // jsdom has no localStorage during beforeParse - use a stub
-        const mem = { ss_user: JSON.stringify({ id: 'u1', email: 't@e.st' }) };
+        const mem = { ss_fb_user: JSON.stringify({ id: 'u1', email: 't@e.st' }) };
         Object.defineProperty(window, 'localStorage', { value: {
           getItem: (k) => (k in mem ? mem[k] : null),
           setItem: (k, v) => { mem[k] = String(v); },
           removeItem: (k) => { delete mem[k]; }
         } });
-        window.supabase = {
-          createClient() {
-            return { from(table) {
-              return {
-                select() { return { eq: async () => ({ data: cloudRows.slice(), error: null }) }; },
-                insert(rows) { inserted.push(...rows); return { error: null }; }
-              };
-            }, auth: { getSession: async () => ({ data: { session: null } }) } };
-          }
+        window.SSFirebase = {
+          user() { return { uid: 'u1' }; },
+          loadContacts: async () => cloudRows.slice(),
+          saveContact: async (c) => { inserted.push(c); return 'new-id'; },
+          watchUser: () => () => {}
         };
       }
     });
@@ -244,7 +240,8 @@ async function main() {
   {
     check(!fs.existsSync(path.join(DIR, 'account.html')), 'there is still no standalone account page');
     check(fs.existsSync(path.join(DIR, 'assets/js/account.js')), 'the account script exists again (cloud accounts are back)');
-    check(fs.existsSync(path.join(DIR, 'assets/js/supabase.js')), 'the Supabase cloud module exists');
+    check(fs.existsSync(path.join(DIR, 'assets/js/firebase.js')), 'the Firebase auth module exists');
+    check(fs.existsSync(path.join(DIR, 'assets/js/cloud.js')), 'the Firebase cloud-sync helpers exist');
   }
   {
     const { doc } = await load('evidence.html');
