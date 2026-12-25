@@ -136,9 +136,29 @@
     }
   })();
 
-  if (googleBtn) googleBtn.addEventListener('click', async () => {
+  // Firebase (the project's own auth + Firestore) is the first choice for
+  // Google; the Supabase OAuth flow stays as a fallback if the Firebase
+  // bridge never loaded (offline, CDN blocked) or the project rejects it.
+  function googleViaFirebase(FB) {
+    googleBtn.disabled = true;
+    say('Opening Google sign-in\u2026');
+    return FB.loginWithGoogle().then((u) => {
+      SS.store.set('ss_fb_user', {
+        id: u.uid, email: u.email || '', name: u.displayName || '', photo: u.photoURL || ''
+      });
+      location.replace(nextUrl());
+    }).catch(async (err) => {
+      const m = err && err.message ? err.message : 'Google sign-in failed.';
+      if (/cancelled/i.test(m)) { say(m, true); googleBtn.disabled = false; return; }
+      say(m, true);
+      await googleViaSupabase();
+    });
+  }
+
+  async function googleViaSupabase() {
     if (!SS.cloudReady() || !SS.sbGoogleSignIn) {
-      say('Google sign-in needs the account service, which did not load. Check your connection and refresh.', true);
+      say('Google sign-in is unavailable right now. Use email and password, or check your connection and refresh.', true);
+      googleBtn.disabled = false;
       return;
     }
     googleBtn.disabled = true;
@@ -166,6 +186,12 @@
       say(err && err.message ? err.message : 'Google sign-in failed.', true);
       googleBtn.disabled = false;
     }
+  }
+
+  if (googleBtn) googleBtn.addEventListener('click', () => {
+    const FB = window.SSFirebase;
+    if (FB && FB.loginWithGoogle) return googleViaFirebase(FB);
+    return googleViaSupabase();
   });
 
   form.addEventListener('submit', submit);
