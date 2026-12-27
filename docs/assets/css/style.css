@@ -128,6 +128,8 @@ button{ font-family:inherit; cursor:pointer; }
   padding:8px 12px; border-radius:999px; white-space:nowrap;
 }
 .nav a:hover{ color:var(--text); background:var(--surface-2); }
+.nav__auth{ flex:none; margin-left:4px; }
+.nav__auth[hidden]{ display:none; }
 .icon-btn{
   width:38px; height:38px; flex:none; border-radius:11px;
   border:1px solid var(--border); background:var(--surface);
