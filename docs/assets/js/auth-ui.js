@@ -10,7 +10,9 @@
   button.type = 'button';
   button.className = 'btn btn--sm nav__auth';
   button.hidden = true;
-  nav.appendChild(button);
+  const helplinesLink = nav.querySelector('a[href="helplines.html"]');
+  if (helplinesLink) nav.insertBefore(button, helplinesLink);
+  else nav.appendChild(button);
 
   let currentUser;
   let watching = false;

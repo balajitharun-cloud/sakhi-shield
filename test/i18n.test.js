@@ -75,6 +75,9 @@ async function main() {
                doc.querySelector('#chatFab') && doc.querySelector('#chatPanel') && doc.querySelector('#themeBtn') &&
                typeof win.SS !== 'undefined';
     check(ok, f + ' has the shared shell and scripts run');
+    const nav = doc.querySelector('.nav');
+    check(nav.firstElementChild.getAttribute('href') === 'contacts.html' &&
+          nav.lastElementChild.getAttribute('href') === 'helplines.html', f + ' keeps Contacts first and Helplines last');
     check(errors.length === 0, f + ' loads with no runtime errors' + (errors.length ? ': ' + errors[0] : ''));
   }
 
